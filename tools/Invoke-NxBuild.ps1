@@ -636,8 +636,7 @@ $UiFormFactorOptions = @(
     @{ name = 'ff-laptop';  text = 'Laptop' }
 )
 $UiFormFactorDefault = 'ff-desktop'
-$UiFormFactorDescription = 'Pick Desktop or Laptop so the right power and thermal tweaks apply.'
-$UiFormFactorTopLine = 'Desktop: Ultimate Performance. Laptop: battery, lid, Wi-Fi and thermal tweaks.'
+$UiFormFactorDescription = 'Desktop gets Ultimate Performance; Laptop gets battery and thermal tweaks.'
 $UiFormFactor = @{
     'NX04-008' = 'ff-laptop'   # hybrid graphics routing (laptop)
     'NX06-012' = 'ff-laptop'   # storage D3 in Modern Standby (laptop)
@@ -659,9 +658,9 @@ $UiFormFactor = @{
 # 3 options. The approved 4/2/4 layout and four-page budget leave no room to split,
 # so checkbox pages emit no TopLine; their `01`/`02`/`03` names live in the docs.
 $UiPages = @(
-    @{ desc = 'Control what Windows collects, personalizes and shares.'; bundles = @('q-activity','q-telemetry','q-ads','q-location') }
-    @{ desc = 'Reduce suggestions and visual effects across the shell.'; bundles = @('q-suggestions','q-visual') }
-    @{ desc = 'Control background activity, services, updates and storage cleanup.'; bundles = @('q-bgapps','q-services','q-delivery','q-storage') }
+    @{ desc = 'Limits what Windows collects, personalizes and shares with Microsoft.'; bundles = @('q-activity','q-telemetry','q-ads','q-location') }
+    @{ desc = 'Turns off promoted app suggestions and reduces visual effects.'; bundles = @('q-suggestions','q-visual') }
+    @{ desc = 'Limits background apps, services, update sharing and storage cleanup.'; bundles = @('q-bgapps','q-services','q-delivery','q-storage') }
 )
 if ($UiPages.Count -ne 3) { throw "UI: expected 3 checkbox pages, found $($UiPages.Count)" }
 $placedBundles = @()
@@ -1039,7 +1038,6 @@ function New-NxPlaybookConf($Model) {
     if (@($UiFormFactorOptions).Count -gt 2) { throw 'UI: form-factor RadioPage must not exceed 2 options' }
     $pageNo++
     $L.Add('        <RadioPage DefaultOption="' + (ConvertTo-NxXmlAttr $UiFormFactorDefault) + '" Description="' + (ConvertTo-NxXmlAttr $ffDesc) + '">')
-    $L.Add('            <TopLine Text="' + (ConvertTo-NxXmlAttr $UiFormFactorTopLine) + '"/>')
     $L.Add('            <Options>')
     foreach ($o in $UiFormFactorOptions) {
         $L.Add('                <RadioOption>')

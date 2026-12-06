@@ -1,5 +1,5 @@
 # NEXTRIX category task file. GENERATED FILE, do not edit by hand.
-# Source: registry/NX18.json (Game Session Manager). Playbook version 0.10.1.
+# Source: registry/NX18.json (Game Session Manager). Playbook version 0.10.2.
 # No wizard-visible actions in the approved surface; this task is not referenced by main.yml.
 ---
 title: 'NEXTRIX NX18 - Game Session Manager'

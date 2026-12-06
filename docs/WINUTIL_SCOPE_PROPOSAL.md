@@ -1,6 +1,6 @@
 # WinUtil Scope Reconciliation and Prompt 2 Proposal
 
-**Status:** approved by the owner on 2026-12-06 and implemented in v0.10.0; the AME TopLine load fix shipped in v0.10.1. This document remains the scope-reconciliation record.
+**Status:** approved by the owner on 2026-12-06 and implemented in v0.10.0; the AME TopLine load fix shipped in v0.10.1 and the page-copy refinement in v0.10.2. This document remains the scope-reconciliation record.
 **Date:** 2026-12-06
 **Source of identifiers:** Chris Titus WinUtil release `26.11.13`, `config/tweaks.json`
 (MIT). Only the 40 `WPFTweaks*` entries are considered; `WPFToggle*`, applications,
@@ -98,9 +98,11 @@ All labels are <= 40 characters and all descriptions are 50-85 characters
 (measured, not estimated). Page 1 is the existing Desktop/Laptop radio page and
 is not counted among the ten checkboxes.
 
+Page 1 description: `Desktop gets Ultimate Performance; Laptop gets battery and thermal tweaks.` (74)
+
 ### Page 2 - 01 Privacy & Data (4 options)
 
-Page description: `Control what Windows collects, personalizes and shares.` (55)
+Page description: `Limits what Windows collects, personalizes and shares with Microsoft.` (69)
 
 | # | Option label | Description | NEXTRIX IDs | Source identifier |
 |---|---|---|---|---|
@@ -111,7 +113,7 @@ Page description: `Control what Windows collects, personalizes and shares.` (55)
 
 ### Page 3 - 02 Windows Experience (2 options)
 
-Page description: `Reduce suggestions and visual effects across the shell.` (55)
+Page description: `Turns off promoted app suggestions and reduces visual effects.` (62)
 
 | # | Option label | Description | NEXTRIX IDs | Source identifier |
 |---|---|---|---|---|
@@ -123,7 +125,7 @@ Notifications and Explorer views are deliberately absent.
 
 ### Page 4 - 03 Background & Maintenance (4 options)
 
-Page description: `Control background activity, services, updates and storage cleanup.` (67)
+Page description: `Limits background apps, services, update sharing and storage cleanup.` (69)
 
 | # | Option label | Description | NEXTRIX IDs | Source identifier |
 |---|---|---|---|---|
@@ -233,4 +235,4 @@ The owner approved the reconstruction with these answers:
 | Page 3 size | Two options approved; four is a ceiling, not a minimum |
 | Preset profiles | Minimal (none), Balanced (5), Privacy-focused (7) approved as listed |
 
-Implementation proceeds only within this approved scope. Any mapping that cannot be verified against an existing registry entry is deferred, not invented. The implementation record is in `docs/CHANGELOG.md` (v0.10.0, fixed in v0.10.1) and `docs/PROJECT_ARCHITECTURE.md` section 3.3.1.
+Implementation proceeds only within this approved scope. Any mapping that cannot be verified against an existing registry entry is deferred, not invented. The implementation record is in `docs/CHANGELOG.md` (v0.10.0, fixed in v0.10.1 and refined in v0.10.2) and `docs/PROJECT_ARCHITECTURE.md` section 3.3.1.

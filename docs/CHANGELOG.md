@@ -2,6 +2,14 @@
 
 All notable changes to the NEXTRIX repository. Dates are ISO. Statuses follow the verification ladder in `TWEAK_CLASSIFICATION.md`.
 
+## 2026-12-06 - Clearer page copy, no clipped lines (v0.10.2)
+
+- **Page descriptions rewritten to state the effect, not a heading.** Form factor: `Desktop gets Ultimate Performance; Laptop gets battery and thermal tweaks.` (74). Privacy: `Limits what Windows collects, personalizes and shares with Microsoft.` (69). Experience: `Turns off promoted app suggestions and reduces visual effects.` (62). Background: `Limits background apps, services, update sharing and storage cleanup.` (69).
+- **Removed the form-factor `TopLine`.** In the wizard pane it was clipped ("Desktop: Ultimate Performance. Laptop: battery, lid,..."), so the specific Desktop/Laptop effects now live in the wrapping description instead.
+- **No `TopLine` or `BottomLine` remains in any `FeaturePage`.** The three checkbox pages already dropped theirs in v0.10.1 to satisfy AME's 3-option limit; the radio page has 2 options but its line was removed for layout.
+- Layout is unchanged: 4 pages, 10 checkboxes (4/2/4), all unchecked, `IsRequired="false"`. No registry or engine change.
+- Verification: registry validator passes; 18/18 self-test suites pass; generation is deterministic; the generated `playbook.conf` has 0 `TopLine` nodes; package and APBX SHA256 verified.
+
 ## 2026-12-06 - AME runtime fix: remove CheckboxPage TopLine headings (v0.10.1)
 
 - **AME runtime constraint discovered during load.** AME rejects a `CheckboxPage` carrying `TopLine` or `BottomLine` when it has more than **3** options. v0.10.0 emitted `TopLine` on the 4-option Privacy and Background pages, so the playbook failed to load.

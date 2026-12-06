@@ -86,16 +86,16 @@ Native PowerShell, no external dependencies. Fails the build on:
 
 Generates AME Wizard playbook source from the registry (modular per-category feature files, shared logic separated per directive Section 12), declares supported builds, and enforces the Section 15 preset exclusions **mechanically**: any tweak flagged `presetExcluded: true` cannot be emitted into a preset feature group — it can only exist as an individually selected, explained, consent-gated feature. Page/action schema follows the documented AME v0.8.4 feature model (`r6-hone-amewizard.md`).
 
-#### 3.3.1 Approved selection surface (v0.10.1)
+#### 3.3.1 Approved selection surface (v0.10.2)
 
-Four pages, ten checkboxes, 2 form-factor radio options. The checkbox pages emit **no** `TopLine`/`BottomLine`: AME rejects a `CheckboxPage` carrying either when it has more than 3 options, and the approved 4/2/4 layout plus four-page budget cannot be split further. The `01`/`02`/`03` names are documentation labels. Every checkbox owns an explicit NEXTRIX id allowlist; category defaults are not used, so a new registry entry cannot join a checkbox silently. All checkboxes default to unchecked (`IsChecked="false"`) and the checkbox pages emit `IsRequired="false"`, so the Minimal path can run with no checkbox selected (the form factor still applies its hardware tweaks).
+Four pages, ten checkboxes, 2 form-factor radio options. No `FeaturePage` emits `TopLine`/`BottomLine`: AME rejects a `CheckboxPage` carrying either when it has more than 3 options, and the form-factor line was clipped in the wizard pane. The page text is the wrapping `Description`; the `01`/`02`/`03` names are documentation labels. Every checkbox owns an explicit NEXTRIX id allowlist; category defaults are not used, so a new registry entry cannot join a checkbox silently. All checkboxes default to unchecked (`IsChecked="false"`) and the checkbox pages emit `IsRequired="false"`, so the Minimal path can run with no checkbox selected (the form factor still applies its hardware tweaks).
 
 | Page | Description chars | Checkboxes (NEXTRIX ids) |
 |---|---|---|
-| 1 - Form factor | 67 (RadioPage) | Desktop (`ff-desktop`), Laptop (`ff-laptop`) |
-| 2 - 01 Privacy & Data | 55 | Activity history (NX13-002/006); Telemetry & diagnostics (NX13-004/008/009); Advertising & tailored content (NX13-001/003/007); Location & app permissions (NX13-005) |
-| 3 - 02 Windows Experience | 55 | Suggested apps & tips (NX01-003); Visual effects (NX15-001/002/003) |
-| 4 - 03 Background & Maintenance | 67 | Background apps (NX01-008); Windows services (NX11-008/009/016); Delivery Optimization (NX01-011); Storage Sense policy (NX06-004) |
+| 1 - Form factor | 74 (RadioPage) | Desktop (`ff-desktop`), Laptop (`ff-laptop`) |
+| 2 - 01 Privacy & Data | 69 | Activity history (NX13-002/006); Telemetry & diagnostics (NX13-004/008/009); Advertising & tailored content (NX13-001/003/007); Location & app permissions (NX13-005) |
+| 3 - 02 Windows Experience | 62 | Suggested apps & tips (NX01-003); Visual effects (NX15-001/002/003) |
+| 4 - 03 Background & Maintenance | 69 | Background apps (NX01-008); Windows services (NX11-008/009/016); Delivery Optimization (NX01-011); Storage Sense policy (NX06-004) |
 
 Overlap rules: Activity, Telemetry and Advertising targets are disjoint; `DiagTrack` is in no checkbox; Services owns WSearch/SysMain/Maps; indexing scope stays CLI-only. IPv6, IPv4 preference and Teredo remain CLI-only and mutually exclusive. Notifications and Explorer views are excluded. Form-factor targets are never checkbox members.
 
