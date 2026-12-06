@@ -1,6 +1,6 @@
 # WinUtil Scope Reconciliation and Prompt 2 Proposal
 
-**Status:** approved by the owner on 2026-12-06 and implemented in v0.10.0. This document remains the scope-reconciliation record.
+**Status:** approved by the owner on 2026-12-06 and implemented in v0.10.0; the AME TopLine load fix shipped in v0.10.1. This document remains the scope-reconciliation record.
 **Date:** 2026-12-06
 **Source of identifiers:** Chris Titus WinUtil release `26.11.13`, `config/tweaks.json`
 (MIT). Only the 40 `WPFTweaks*` entries are considered; `WPFToggle*`, applications,
@@ -233,4 +233,4 @@ The owner approved the reconstruction with these answers:
 | Page 3 size | Two options approved; four is a ceiling, not a minimum |
 | Preset profiles | Minimal (none), Balanced (5), Privacy-focused (7) approved as listed |
 
-Implementation proceeds only within this approved scope. Any mapping that cannot be verified against an existing registry entry is deferred, not invented. The implementation record is in `docs/CHANGELOG.md` (v0.10.0) and `docs/PROJECT_ARCHITECTURE.md` section 3.3.1.
+Implementation proceeds only within this approved scope. Any mapping that cannot be verified against an existing registry entry is deferred, not invented. The implementation record is in `docs/CHANGELOG.md` (v0.10.0, fixed in v0.10.1) and `docs/PROJECT_ARCHITECTURE.md` section 3.3.1.

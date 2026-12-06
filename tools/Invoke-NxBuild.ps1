@@ -655,10 +655,13 @@ $UiFormFactor = @{
 }
 # Three checkbox pages plus the form-factor page = four wizard pages (hard budget).
 # Layout 4 / 2 / 4: page 3 has two options because four is a ceiling, not a minimum.
+# AME runtime limit: a CheckboxPage carrying TopLine/BottomLine may have at most
+# 3 options. The approved 4/2/4 layout and four-page budget leave no room to split,
+# so checkbox pages emit no TopLine; their `01`/`02`/`03` names live in the docs.
 $UiPages = @(
-    @{ title = '01 - Privacy & Data'; desc = 'Control what Windows collects, personalizes and shares.'; bundles = @('q-activity','q-telemetry','q-ads','q-location') }
-    @{ title = '02 - Windows Experience'; desc = 'Reduce suggestions and visual effects across the shell.'; bundles = @('q-suggestions','q-visual') }
-    @{ title = '03 - Background & Maintenance'; desc = 'Control background activity, services, updates and storage cleanup.'; bundles = @('q-bgapps','q-services','q-delivery','q-storage') }
+    @{ desc = 'Control what Windows collects, personalizes and shares.'; bundles = @('q-activity','q-telemetry','q-ads','q-location') }
+    @{ desc = 'Reduce suggestions and visual effects across the shell.'; bundles = @('q-suggestions','q-visual') }
+    @{ desc = 'Control background activity, services, updates and storage cleanup.'; bundles = @('q-bgapps','q-services','q-delivery','q-storage') }
 )
 if ($UiPages.Count -ne 3) { throw "UI: expected 3 checkbox pages, found $($UiPages.Count)" }
 $placedBundles = @()
@@ -947,6 +950,35 @@ function Get-NxCategorySummaryLine($Model) {
     return ($parts -join '; ')
 }
 
+function Assert-NxAmeFeatureRules([string]$Xml) {
+    # AME Beta engine rules that are only enforced when the wizard LOADS the
+    # playbook, so a generated file can pass every other check and still be
+    # rejected. Encoding them here fails the build instead of the user's load.
+    # Seen in v0.10.0: "CheckboxPage with a TopLine or BottomLine must not have
+    # more than 3 options" (the 4-option Privacy and Background pages).
+    [xml]$doc = $Xml
+    $pages = @($doc.Playbook.FeaturePages.ChildNodes | Where-Object { $_.NodeType -eq 'Element' })
+    foreach ($p in $pages) {
+        $options = @($p.Options.ChildNodes | Where-Object { $_.NodeType -eq 'Element' })
+        $hasLine = ($null -ne $p.TopLine) -or ($null -ne $p.BottomLine)
+        switch ($p.LocalName) {
+            'CheckboxPage' {
+                if ($hasLine -and $options.Count -gt 3) {
+                    throw "UI: CheckboxPage with $($options.Count) options carries a TopLine/BottomLine; AME allows at most 3"
+                }
+                if ($options.Count -gt 4) {
+                    throw "UI: CheckboxPage with $($options.Count) options exceeds the AME 4-option ceiling"
+                }
+            }
+            'RadioPage' {
+                if (($null -ne $p.TopLine) -and ($null -ne $p.BottomLine) -and $options.Count -gt 2) {
+                    throw "UI: RadioPage with $($options.Count) options carries both TopLine and BottomLine; AME allows at most 2"
+                }
+            }
+        }
+    }
+}
+
 function New-NxPlaybookConf($Model) {
     $L = New-NxLineList
     $L.Add('<?xml version="1.0" encoding="utf-8"?>')
@@ -1026,10 +1058,7 @@ function New-NxPlaybookConf($Model) {
     foreach ($page in $UiPages) {
         $pageNo++
         $desc = [string]$page.desc
-        $title = [string]$page.title
         if ($desc.Length -lt 50 -or $desc.Length -gt 85) { throw "UI page description length $($desc.Length) outside AME 50-85: '$desc'" }
-        if ([string]::IsNullOrWhiteSpace($title)) { throw "UI page '$desc' has no heading" }
-        if ($title.Length -gt 40) { throw "UI page heading over 40 chars: '$title'" }
         $opts = @()
         foreach ($b in @($page.bundles)) {
             $count = 0
@@ -1049,7 +1078,6 @@ function New-NxPlaybookConf($Model) {
         # IsRequired=false: the approved surface defaults every checkbox to off and
         # the Minimal profile selects nothing, so the page must not force a choice.
         $L.Add('        <CheckboxPage IsRequired="false" Description="' + (ConvertTo-NxXmlAttr $desc) + '">')
-        $L.Add('            <TopLine Text="' + (ConvertTo-NxXmlAttr $title) + '"/>')
         $L.Add('            <Options>')
         foreach ($o in $opts) {
             $L.Add('                <CheckboxOption IsChecked="false">')
@@ -1075,7 +1103,9 @@ function New-NxPlaybookConf($Model) {
 
     $L.Add('    </FeaturePages>')
     $L.Add('</Playbook>')
-    return ($L -join "`r`n") + "`r`n"
+    $docText = ($L -join "`r`n") + "`r`n"
+    Assert-NxAmeFeatureRules $docText
+    return $docText
 }
 
 function New-NxMainYml($Model) {

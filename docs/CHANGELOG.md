@@ -2,10 +2,18 @@
 
 All notable changes to the NEXTRIX repository. Dates are ISO. Statuses follow the verification ladder in `TWEAK_CLASSIFICATION.md`.
 
+## 2026-12-06 - AME runtime fix: remove CheckboxPage TopLine headings (v0.10.1)
+
+- **AME runtime constraint discovered during load.** AME rejects a `CheckboxPage` carrying `TopLine` or `BottomLine` when it has more than **3** options. v0.10.0 emitted `TopLine` on the 4-option Privacy and Background pages, so the playbook failed to load.
+- **Fix:** removed `TopLine` from all three checkbox pages. The approved 4/2/4 layout, four-page budget, 10 checkboxes, all-unchecked defaults and `IsRequired="false"` are unchanged. The `01`/`02`/`03` names remain documentation labels only; the RadioPage retains its `TopLine` (2 options, within the AME limit).
+- **v0.10.0 is superseded by v0.10.1.** Regenerated and repackaged as `build/package/NEXTRIX-v0.10.1`; the owner publishes the v0.10.1 APBX (documented 7-Zip step in `docs/PACKAGING.md`) over the broken v0.10.0 asset.
+
+- Verification: registry validator passes; generation is byte-identical across runs; the generated `playbook.conf` has no CheckboxPage `TopLine`/`BottomLine`; 4 pages / 10 checkboxes / 39 option-gated actions cross-checked against the AME page rules; staged package SHA256SUMS verified.
+
 ## 2026-12-06 - Approved selection surface: 4 pages / 10 checkboxes (v0.10.0)
 
 - **Scope reconciled against WinUtil 26.11.13.** The 40 `WPFTweaks*` entries were reduced to the approved 35-entry working set and classified once each: 11 implemented and applicable, 3 defined but not applicable, 8 missing registry implementation, 13 rejected or policy-excluded. Removed from the boundary: RemoveEdge, BlockAdobeNet, DiskCleanup, DisableNotifications, DisableExplorerAutoDiscovery. Full matrix: `docs/WINUTIL_SCOPE_PROPOSAL.md`.
-- **Wizard surface rebuilt to the approved layout.** Page 1 Desktop/Laptop; Page 2 `01 - Privacy & Data` (Activity history, Telemetry & diagnostics, Advertising & tailored content, Location & app permissions); Page 3 `02 - Windows Experience` (Suggested apps & tips, Visual effects); Page 4 `03 - Background & Maintenance` (Background apps, Windows services, Delivery Optimization, Storage Sense policy). Four pages, ten checkboxes (4/2/4), every label at most 30 characters and every page description inside the AME 50-85 character limit. The three checkbox pages carry their `01`/`02`/`03` headings in `TopLine`.
+- **Wizard surface rebuilt to the approved layout.** Page 1 Desktop/Laptop; Page 2 `01 - Privacy & Data` (Activity history, Telemetry & diagnostics, Advertising & tailored content, Location & app permissions); Page 3 `02 - Windows Experience` (Suggested apps & tips, Visual effects); Page 4 `03 - Background & Maintenance` (Background apps, Windows services, Delivery Optimization, Storage Sense policy). Four pages, ten checkboxes (4/2/4), every label at most 30 characters and every page description inside the AME 50-85 character limit. The three checkbox pages initially carried their `01`/`02`/`03` headings in `TopLine`; v0.10.1 removes them because AME rejects a `CheckboxPage` with `TopLine`/`BottomLine` and more than 3 options.
 - **Explicit id allowlists replace category defaults.** Each checkbox maps to named NEXTRIX ids only; a future registry entry cannot silently join a checkbox. Activity, Telemetry and Advertising targets are disjoint; `DiagTrack` is in no checkbox; Services owns WSearch, SysMain and Maps; Search indexing stays CLI-only. IPv6, IPv4 preference and Teredo remain CLI-only and mutually exclusive.
 - **All checkboxes default unchecked**, and checkbox pages emit `IsRequired="false"` so the Minimal (select nothing) path is runnable. The previous `q-health` default is removed.
 - **Presets are documented, not interactive:** Minimal (form factor only; no checkboxes), Balanced (5 options), Privacy-focused (7 options).

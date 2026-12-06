@@ -1,5 +1,5 @@
 # NEXTRIX category task file. GENERATED FILE, do not edit by hand.
-# Source: registry/NX19.json (CPU Topology & Scheduling). Playbook version 0.10.0.
+# Source: registry/NX19.json (CPU Topology & Scheduling). Playbook version 0.10.1.
 # No wizard-visible actions in the approved surface; this task is not referenced by main.yml.
 ---
 title: 'NEXTRIX NX19 - CPU Topology & Scheduling'

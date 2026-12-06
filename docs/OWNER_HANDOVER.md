@@ -1,6 +1,6 @@
 # NEXTRIX — Owner Handover Report
 
-**Version:** v0.10.0 · **Date:** 2026-12-06
+**Version:** v0.10.1 - **Date:** 2026-12-06
 **Status:** Phases 0–6 delivered per the master directive. **Owner hardware validation is pending — by design, owner-only.**
 
 ---

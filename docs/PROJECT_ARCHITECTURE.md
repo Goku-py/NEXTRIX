@@ -86,9 +86,9 @@ Native PowerShell, no external dependencies. Fails the build on:
 
 Generates AME Wizard playbook source from the registry (modular per-category feature files, shared logic separated per directive Section 12), declares supported builds, and enforces the Section 15 preset exclusions **mechanically**: any tweak flagged `presetExcluded: true` cannot be emitted into a preset feature group — it can only exist as an individually selected, explained, consent-gated feature. Page/action schema follows the documented AME v0.8.4 feature model (`r6-hone-amewizard.md`).
 
-#### 3.3.1 Approved selection surface (v0.10.0)
+#### 3.3.1 Approved selection surface (v0.10.1)
 
-Four pages, ten checkboxes, 2 form-factor radio options. Every checkbox page emits a `TopLine` heading (`01 - Privacy & Data`, `02 - Windows Experience`, `03 - Background & Maintenance`) plus its 50-85 character `Description`. Every checkbox owns an explicit NEXTRIX id allowlist; category defaults are not used, so a new registry entry cannot join a checkbox silently. All checkboxes default to unchecked (`IsChecked="false"`) and the checkbox pages emit `IsRequired="false"`, so the Minimal path can run with no checkbox selected (the form factor still applies its hardware tweaks).
+Four pages, ten checkboxes, 2 form-factor radio options. The checkbox pages emit **no** `TopLine`/`BottomLine`: AME rejects a `CheckboxPage` carrying either when it has more than 3 options, and the approved 4/2/4 layout plus four-page budget cannot be split further. The `01`/`02`/`03` names are documentation labels. Every checkbox owns an explicit NEXTRIX id allowlist; category defaults are not used, so a new registry entry cannot join a checkbox silently. All checkboxes default to unchecked (`IsChecked="false"`) and the checkbox pages emit `IsRequired="false"`, so the Minimal path can run with no checkbox selected (the form factor still applies its hardware tweaks).
 
 | Page | Description chars | Checkboxes (NEXTRIX ids) |
 |---|---|---|
@@ -101,7 +101,7 @@ Overlap rules: Activity, Telemetry and Advertising targets are disjoint; `DiagTr
 
 Documented selection profiles (no interactive preset control): **Minimal** - form factor only (no checkboxes); **Balanced** - Activity history, Suggested apps & tips, Visual effects, Background apps, Delivery Optimization; **Privacy-focused** - Activity history, Telemetry & diagnostics, Advertising & tailored content, Location & app permissions, Suggested apps & tips, Background apps, Windows services.
 
-The generator fails closed unless there are exactly 10 checkboxes on 3 checkbox pages, at most 4 options per page, labels <= 40 characters, descriptions 50-85 characters, every mapped id exists and is emit-able, no id belongs to two checkboxes, and no form-factor target is also a checkbox member.
+The generator fails closed unless there are exactly 10 checkboxes on 3 checkbox pages, at most 4 options per page, no `CheckboxPage` carries `TopLine`/`BottomLine` with more than 3 options (an AME load-time rule asserted on the rendered XML), labels <= 40 characters, descriptions 50-85 characters, every mapped id exists and is emit-able, no id belongs to two checkboxes, and no form-factor target is also a checkbox member.
 
 ### 3.4 NXCore runtime helpers (`src/nxcore/`, bundled)
 
