@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 3840 2160" role="img" aria-label="NEXTRIX midnight navy wallpaper with electric blue light ribbons">
+  <defs>
+    <radialGradient id="nx-bg" cx="0.34" cy="0.42" r="0.82">
+      <stop offset="0" stop-color="#141B26"/>
+      <stop offset="0.42" stop-color="#0E1117"/>
+      <stop offset="0.78" stop-color="#080D1A"/>
+      <stop offset="1" stop-color="#05080F"/>
+    </radialGradient>
+    <linearGradient id="nx-ribbon-main" gradientUnits="userSpaceOnUse" x1="-200" y1="0" x2="4100" y2="0">
+      <stop offset="0" stop-color="#0A84FF" stop-opacity="0"/>
+      <stop offset="0.12" stop-color="#0A84FF" stop-opacity="0.85"/>
+      <stop offset="0.42" stop-color="#3AB0FF" stop-opacity="0.95"/>
+      <stop offset="0.72" stop-color="#0A84FF" stop-opacity="0.75"/>
+      <stop offset="1" stop-color="#3AB0FF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="nx-ribbon-soft" gradientUnits="userSpaceOnUse" x1="1900" y1="0" x2="4100" y2="0">
+      <stop offset="0" stop-color="#0A84FF" stop-opacity="0"/>
+      <stop offset="0.35" stop-color="#0A84FF" stop-opacity="0.7"/>
+      <stop offset="0.68" stop-color="#3AB0FF" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#3AB0FF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="nx-ribbon-upper" gradientUnits="userSpaceOnUse" x1="-200" y1="0" x2="4100" y2="0">
+      <stop offset="0" stop-color="#3AB0FF" stop-opacity="0"/>
+      <stop offset="0.25" stop-color="#3AB0FF" stop-opacity="0.45"/>
+      <stop offset="0.62" stop-color="#0A84FF" stop-opacity="0.38"/>
+      <stop offset="1" stop-color="#0A84FF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="nx-metal" gradientUnits="userSpaceOnUse" x1="2200" y1="0" x2="4000" y2="0">
+      <stop offset="0" stop-color="#E6EAF2" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#E6EAF2" stop-opacity="0.42"/>
+      <stop offset="1" stop-color="#E6EAF2" stop-opacity="0"/>
+    </linearGradient>
+    <pattern id="nx-grid" width="96" height="96" patternUnits="userSpaceOnUse">
+      <path d="M 96 0 H 0 V 96" fill="none" stroke="#3AB0FF" stroke-width="1" stroke-opacity="0.05"/>
+    </pattern>
+    <pattern id="nx-diag" width="260" height="260" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <path d="M 0 0 V 260" fill="none" stroke="#3AB0FF" stroke-width="1" stroke-opacity="0.03"/>
+    </pattern>
+    <radialGradient id="nx-vignette" cx="0.5" cy="0.5" r="0.72">
+      <stop offset="0" stop-color="#05080F" stop-opacity="0"/>
+      <stop offset="0.58" stop-color="#05080F" stop-opacity="0"/>
+      <stop offset="1" stop-color="#05080F" stop-opacity="0.88"/>
+    </radialGradient>
+    <radialGradient id="nx-corner-glow" cx="0.18" cy="0.28" r="0.5">
+      <stop offset="0" stop-color="#0A84FF" stop-opacity="0.10"/>
+      <stop offset="1" stop-color="#0A84FF" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="nx-blur-soft" x="-20%" y="-40%" width="140%" height="180%" filterUnits="objectBoundingBox">
+      <feGaussianBlur stdDeviation="42"/>
+    </filter>
+    <filter id="nx-blur-mid" x="-20%" y="-30%" width="140%" height="160%" filterUnits="objectBoundingBox">
+      <feGaussianBlur stdDeviation="12"/>
+    </filter>
+    <filter id="nx-blur-line" x="-10%" y="-60%" width="120%" height="220%" filterUnits="objectBoundingBox">
+      <feGaussianBlur stdDeviation="1.6"/>
+    </filter>
+  </defs>
+
+  <rect width="3840" height="2160" fill="url(#nx-bg)"/>
+  <rect width="3840" height="2160" fill="url(#nx-grid)"/>
+  <rect width="3840" height="2160" fill="url(#nx-diag)"/>
+  <rect width="3840" height="2160" fill="url(#nx-corner-glow)"/>
+
+  <!-- Restrained geometric N watermark, right side, behind the light ribbons. -->
+  <g transform="translate(2390 610) scale(3.4)" fill="none" stroke="#3AB0FF" stroke-width="2.2" stroke-linejoin="miter" opacity="0.055">
+    <path d="M128 160 L160 128 H176 V384 H128 Z"/>
+    <path d="M336 128 H384 V352 L352 384 H336 Z"/>
+    <path d="M176 128 H224 L336 336 V384 H288 L176 176 Z"/>
+  </g>
+
+  <!-- Soft atmospheric ribbon. -->
+  <path d="M 2060 2160 C 2380 1740 2700 1980 3050 1480 S 3600 820 4100 760"
+        fill="none" stroke="url(#nx-ribbon-soft)" stroke-width="190" stroke-linecap="round"
+        filter="url(#nx-blur-soft)" opacity="0.34"/>
+
+  <!-- Cross ribbon. -->
+  <path d="M 2320 2200 C 2600 1660 2980 1460 3250 1100 S 3700 640 4060 560"
+        fill="none" stroke="url(#nx-ribbon-soft)" stroke-width="58" stroke-linecap="round"
+        filter="url(#nx-blur-mid)" opacity="0.22"/>
+
+  <!-- Primary light ribbon. -->
+  <path d="M -220 1740 C 640 1500 1180 1950 1880 1540 S 3220 860 4100 1040"
+        fill="none" stroke="url(#nx-ribbon-main)" stroke-width="9" stroke-linecap="round"
+        filter="url(#nx-blur-line)" opacity="0.95"/>
+  <path d="M -220 1812 C 640 1572 1190 2022 1890 1612 S 3220 932 4100 1112"
+        fill="none" stroke="url(#nx-ribbon-main)" stroke-width="2.4" stroke-linecap="round"
+        opacity="0.62"/>
+
+  <!-- Upper ribbon. -->
+  <path d="M -180 470 C 760 300 1380 760 2180 560 S 3380 220 4080 360"
+        fill="none" stroke="url(#nx-ribbon-upper)" stroke-width="5" stroke-linecap="round"
+        filter="url(#nx-blur-line)" opacity="0.5"/>
+  <path d="M -180 512 C 760 342 1380 802 2180 602 S 3380 262 4080 402"
+        fill="none" stroke="#3AB0FF" stroke-width="1.2" stroke-linecap="round" opacity="0.30"/>
+
+  <!-- Metallic highlights. -->
+  <path d="M 2460 236 C 3000 120 3420 320 4020 168"
+        fill="none" stroke="url(#nx-metal)" stroke-width="2" stroke-linecap="round" opacity="0.5"/>
+  <path d="M 2740 1990 C 3140 1900 3540 2010 4020 1880"
+        fill="none" stroke="url(#nx-metal)" stroke-width="1.6" stroke-linecap="round" opacity="0.32"/>
+  <path d="M 3180 760 C 3380 700 3600 760 3820 700"
+        fill="none" stroke="#E6EAF2" stroke-width="1" stroke-linecap="round" opacity="0.22"/>
+
+  <rect width="3840" height="2160" fill="url(#nx-vignette)"/>
+</svg>

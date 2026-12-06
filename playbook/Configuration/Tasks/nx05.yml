@@ -1,73 +1,13 @@
 # NEXTRIX category task file. GENERATED FILE, do not edit by hand.
-# Source: registry/NX05.json (Memory Management). Playbook version 0.9.4.
-# Every action is option-gated (option name = QoL choice or form factor):
-# unselected choices and the other form factor never run. Advanced/troubleshooting
-# entries are CLI-only and absent.
+# Source: registry/NX05.json (Memory Management). Playbook version 0.10.0.
+# No wizard-visible actions in the approved surface; this task is not referenced by main.yml.
 ---
 title: 'NEXTRIX NX05 - Memory Management'
 description: >
   Generated from registry/NX05.json: 11 selectable tweak option(s)
-  (option names are QoL choices or the Desktop/Laptop form factor). Function
+  No wizard-visible actions in the approved ten-checkbox surface (CLI-only).
+  (option names are checkboxes or the Desktop/Laptop form factor). Function
   actions run the journaled NxCore engine; registry actions run the journaled
   Invoke-NxRegistryTweak pipeline (capture -> journal -> apply -> verify), never a raw engine write.
 actions:
-
-  # 'NX05-001 Normalize pagefile to system-managed'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Set-NxSystemManagedPagefile -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'SelectionPlusConfirmation'
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-power'
-    weight: 2
-
-  # 'NX05-005 Memory pressure & commit monitoring report'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Get-NxMemoryPressureReport
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-power'
-    weight: 2
-
-  # 'NX05-006 Standby memory diagnostic report'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Get-NxStandbyMemoryReport
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-power'
-    weight: 2
-
-  # 'NX05-009 Crash dump configuration'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Set-NxCrashDumpConfiguration -DumpType 'Automatic' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'SelectionPlusConfirmation'
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-power'
-    weight: 2
-
-  # 'NX05-011 Memory diagnostics suite'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Get-NxMemoryDiagnosticsReport
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-power'
-    weight: 2
+  - !status: {status: 'No wizard-visible actions in the approved surface; not referenced by main.yml.'}

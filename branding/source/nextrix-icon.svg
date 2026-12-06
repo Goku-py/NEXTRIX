@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="NEXTRIX application icon">
+  <defs>
+    <linearGradient id="nx-icon-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#141A24"/>
+      <stop offset="0.55" stop-color="#0E1117"/>
+      <stop offset="1" stop-color="#080D1A"/>
+    </linearGradient>
+    <radialGradient id="nx-icon-glow" cx="0.5" cy="0.42" r="0.58">
+      <stop offset="0" stop-color="#0A84FF" stop-opacity="0.22"/>
+      <stop offset="0.55" stop-color="#0A84FF" stop-opacity="0.07"/>
+      <stop offset="1" stop-color="#0A84FF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="nx-icon-silver" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.30" stop-color="#E6EAF2"/>
+      <stop offset="0.58" stop-color="#AEB9CC"/>
+      <stop offset="1" stop-color="#E6EAF2"/>
+    </linearGradient>
+    <linearGradient id="nx-icon-blue" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3AB0FF"/>
+      <stop offset="0.55" stop-color="#0A84FF"/>
+      <stop offset="1" stop-color="#0066D6"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="512" height="512" rx="112" fill="url(#nx-icon-bg)"/>
+  <rect x="1.5" y="1.5" width="509" height="509" rx="110.5" fill="none" stroke="#E6EAF2" stroke-opacity="0.14" stroke-width="3"/>
+  <circle cx="256" cy="248" r="210" fill="url(#nx-icon-glow)"/>
+  <g transform="translate(-38.4 -38.4) scale(1.15)">
+    <g stroke="#080D1A" stroke-width="10" stroke-linejoin="miter" paint-order="stroke fill">
+      <path d="M128 160 L160 128 H176 V384 H128 Z" fill="url(#nx-icon-silver)"/>
+      <path d="M336 128 H384 V352 L352 384 H336 Z" fill="url(#nx-icon-silver)"/>
+      <path d="M176 128 H224 L336 336 V384 H288 L176 176 Z" fill="url(#nx-icon-blue)"/>
+    </g>
+    <path d="M146 184 V328" stroke="#3AB0FF" stroke-width="6" stroke-linecap="square" opacity="0.55"/>
+  </g>
+  <path d="M156 424 H356" stroke="#0A84FF" stroke-width="6" stroke-linecap="round" opacity="0.55"/>
+</svg>

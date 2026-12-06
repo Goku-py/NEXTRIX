@@ -1,136 +1,16 @@
 # NEXTRIX category task file. GENERATED FILE, do not edit by hand.
-# Source: registry/NX11.json (Background Activity & Services). Playbook version 0.9.4.
-# Every action is option-gated (option name = QoL choice or form factor):
+# Source: registry/NX11.json (Background Activity & Services). Playbook version 0.10.0.
+# Every action is option-gated (option name = checkbox or form factor):
 # unselected choices and the other form factor never run. Advanced/troubleshooting
 # entries are CLI-only and absent.
 ---
 title: 'NEXTRIX NX11 - Background Activity & Services'
 description: >
   Generated from registry/NX11.json: 19 selectable tweak option(s)
-  (option names are QoL choices or the Desktop/Laptop form factor). Function
+  (option names are checkboxes or the Desktop/Laptop form factor). Function
   actions run the journaled NxCore engine; registry actions run the journaled
   Invoke-NxRegistryTweak pipeline (capture -> journal -> apply -> verify), never a raw engine write.
 actions:
-
-  # 'NX11-001 Startup app inventory & selective management'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Get-NxStartupInventory -IncludeWmi
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-background'
-    weight: 2
-
-  # 'NX11-002 Per-app background permissions (UWP)'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Get-NxAppPermissionInventory -MaxPackages 200
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-background'
-    weight: 2
-
-  # 'NX11-003 Edge background mode disable'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Set-NxEdgeBackgroundMode -Mode 'Disable' -Scope 'User' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'SelectionPlusConfirmation'
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-background'
-    weight: 2
-
-  # 'NX11-004 Edge startup boost disable'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Set-NxEdgeStartupBoost -Mode 'Disable' -Scope 'User' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'SelectionPlusConfirmation'
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-background'
-    weight: 2
-
-  # 'NX11-005 Scheduled task inventory report'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Get-NxScheduledTaskInventory
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-background'
-    weight: 2
-
-  # 'NX11-006 Selective scheduled task management'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Get-NxScheduledTaskCandidates
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-background'
-    weight: 2
-
-  # 'NX11-007 Resource-heavy process identification report'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Get-NxResourceHeavyProcessReport -Top 15 -SampleSeconds 0
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-background'
-    weight: 2
-
-  # 'NX11-011 Print Spooler configuration'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Get-NxPrintSpoolerReport
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-background'
-    weight: 2
-
-  # 'NX11-015 Windows Error Reporting configuration'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Set-NxWerReportingConfig -Mode 'Disable' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'SelectionPlusConfirmation'
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-background'
-    weight: 2
-
-  # 'NX11-019 Service dependency inspection engine'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Get-NxServiceDependencyReport
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-background'
-    weight: 2
 
   # 'NX11-008 Windows Search service configuration'
   - !powerShell:
@@ -141,7 +21,7 @@ actions:
     wait: true
     runas: currentUserElevated
     errorAction: Notify
-    option: 'q-background'
+    option: 'q-services'
     weight: 2
 
   # 'NX11-009 SysMain service configuration'
@@ -153,55 +33,7 @@ actions:
     wait: true
     runas: currentUserElevated
     errorAction: Notify
-    option: 'q-background'
-    weight: 2
-
-  # 'NX11-010 Xbox services configuration'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Set-NxXboxServicesConfig -StartupType 'Manual' -Services 'XboxGipSvc','XboxNetApiSvc' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'SelectionPlusConfirmation'
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-background'
-    weight: 2
-
-  # 'NX11-012 Bluetooth service configuration'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Set-NxBluetoothServiceConfig -StartupType 'Disabled' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'SelectionPlusConfirmation'
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-background'
-    weight: 2
-
-  # 'NX11-013 Fax service configuration'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Set-NxFaxServiceConfig -StartupType 'Disabled' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'SelectionPlusConfirmation'
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-background'
-    weight: 2
-
-  # 'NX11-014 Remote Registry configuration'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Set-NxRemoteRegistryConfig -StartupType 'Disabled' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'SelectionPlusConfirmation'
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-background'
+    option: 'q-services'
     weight: 2
 
   # 'NX11-016 Maps-related services configuration'
@@ -213,29 +45,5 @@ actions:
     wait: true
     runas: currentUserElevated
     errorAction: Notify
-    option: 'q-background'
-    weight: 2
-
-  # 'NX11-017 DiagTrack (Connected User Experiences) configuration'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Set-NxDiagTrackConfig -StartupType 'Disabled' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'SelectionPlusConfirmation'
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-background'
-    weight: 2
-
-  # 'NX11-018 Third-party service inventory & selective configuration'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Get-NxThirdPartyServiceInventory -MaxItems 400
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-background'
+    option: 'q-services'
     weight: 2

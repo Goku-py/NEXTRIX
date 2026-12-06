@@ -6,8 +6,8 @@
       1. Regenerate the playbook (tools/Invoke-NxBuild.ps1 -Version <v>) unless
          -SkipPlaybookGenerate is given.
       2. Create <OutDir>\NEXTRIX-v<v> (default OutDir: .\build\package).
-      3. Copy the generated playbook source: playbook.conf, Configuration/**,
-         Executables/nxcore-manifest.json.
+      3. Copy the generated playbook source: playbook.conf, playbook.png,
+         Configuration/**, Executables/nxcore-manifest.json.
       4. FLATTEN the runtime engine into Executables\NxCore\:
            src/nxcore/Nx*.ps1              (core modules)
            src/nxcore/functions/*.ps1      (category engine functions)
@@ -112,7 +112,7 @@ if (-not $SkipPlaybookGenerate) {
 #    never packaged)
 # ----------------------------------------------------------------------------
 $manifestPath = Join-Path $playbookDir 'Executables\nxcore-manifest.json'
-foreach ($required in @((Join-Path $playbookDir 'playbook.conf'), (Join-Path $playbookDir 'Configuration\main.yml'), $manifestPath)) {
+foreach ($required in @((Join-Path $playbookDir 'playbook.conf'), (Join-Path $playbookDir 'playbook.png'), (Join-Path $playbookDir 'Configuration\main.yml'), $manifestPath)) {
     if (-not (Test-Path -LiteralPath $required)) { Write-Output "FATAL: missing generated input: $required"; exit 1 }
 }
 try { $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json }
@@ -134,6 +134,7 @@ New-Item -ItemType Directory -Path (Join-Path $stage 'Configuration') -Force | O
 New-Item -ItemType Directory -Path (Join-Path $stage 'Executables') -Force | Out-Null
 
 Copy-Item -LiteralPath (Join-Path $playbookDir 'playbook.conf') -Destination (Join-Path $stage 'playbook.conf') -Force
+Copy-Item -LiteralPath (Join-Path $playbookDir 'playbook.png') -Destination (Join-Path $stage 'playbook.png') -Force
 # Copy the CONTENTS of Configuration (destination already exists, so copying the
 # directory itself would nest it as Configuration\Configuration).
 Copy-Item -Path (Join-Path $playbookDir 'Configuration\*') -Destination (Join-Path $stage 'Configuration') -Recurse -Force
@@ -275,6 +276,7 @@ No timestamp is recorded so the staging tree is reproducible from the registry.
 
 WHAT IS INSIDE
   playbook.conf                          AME Wizard playbook metadata (v{{VERSION}})
+  playbook.png                           256px AME playbook icon (NEXTRIX brand artwork)
   Configuration/main.yml                 entry point (pre-flight -> categories -> rollback)
   Configuration/**                       {{CONFIGCOUNT}} YAML files (main.yml + task files)
   Executables/nxcore-manifest.json       generator manifest with SHA256 pins

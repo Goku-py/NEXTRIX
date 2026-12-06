@@ -42,7 +42,8 @@
                                          packaging tool stages them into
                                          Executables/NxCore/ + NxCoreBootstrap.ps1
                                          (flat task loader unchanged). The generator
-                                         does NOT copy binaries.
+                                         does NOT copy engine binaries; it only copies
+                                          the pre-rendered 256px playbook.png brand icon.
 
     Routing rules (mechanical, with reasons):
       - apply actions whose function is Invoke-NxPreFlight are NOT user options;
@@ -51,9 +52,9 @@
         options; rollback is a CLI-only operation and is never emitted as a
         wizard option or a playbook task.
 
-    Safety: static text generation only. This script never executes the generated
+    Safety: static generation only. This script never executes the generated
     playbook, never downloads anything, and never mutates the host beyond writing
-    text files under -OutDir.
+    text files and copying the pre-rendered 256px playbook.png under -OutDir.
 
     Exit codes: 0 = generated (or dry run) OK; 1 = input validation failed.
 #>
@@ -598,54 +599,38 @@ $model = @{
 }
 
 # ---------------------------------------------------------------- UI model
-# The AME wizard is a selection surface, not a tweak browser. NEXTRIX exposes
-# quality-of-life choices (how Windows should look, behave and protect privacy),
-# not the technical tweak names; every choice maps to journaled tweaks underneath.
-# presetExcluded (advanced/troubleshooting) stays CLI-only with explicit consent.
-# AME rules enforced below: CheckboxPage Description 50-85 chars, short Option Text,
-# max 4 options per page, hard 4-page budget.
-$UiCategoryDefault = @{
-    'NX01' = 'q-start';     'NX02' = 'q-game-mode'; 'NX03' = 'q-power';      'NX04' = 'q-graphics'
-    'NX05' = 'q-power';     'NX06' = 'q-explorer';  'NX07' = 'q-network';    'NX08' = 'q-input'
-    'NX09' = 'q-power';     'NX10' = 'q-health';    'NX11' = 'q-background'; 'NX12' = 'q-debloat'
-    'NX13' = 'q-privacy';   'NX14' = 'q-health';    'NX15' = 'q-start';      'NX16' = 'q-health'
-    'NX17' = 'q-health';    'NX18' = 'q-game-mode'; 'NX19' = 'q-power';      'NX20' = 'q-health'
-}
-# Visual QoL is where people differ most: split NX15 into Animations, Explorer
-# and Start/notifications instead of one opaque visual bundle.
-$UiIdOverrides = @{
-    'NX15-001' = 'q-visual'; 'NX15-002' = 'q-visual'; 'NX15-003' = 'q-visual'; 'NX15-014' = 'q-visual'
-    'NX15-006' = 'q-explorer'; 'NX15-007' = 'q-explorer'; 'NX15-008' = 'q-explorer'
-    'NX15-009' = 'q-explorer'; 'NX15-010' = 'q-explorer'
-}
-# QoL choices. Each is its own UI group, so every emitted action has exactly one gate.
+# The AME wizard is a selection surface, not a tweak browser. The approved
+# Prompt 2 surface is ten explicit checkboxes on three pages plus the Desktop/
+# Laptop radio page. Every checkbox owns an explicit id allowlist: category
+# defaults were removed so a future registry entry cannot silently join a
+# checkbox. Unmapped and presetExcluded entries stay CLI-only.
+# AME rules enforced below: CheckboxPage Description 50-85 chars, Option Text
+# <= 40 chars, max 4 options per page, hard 4-page budget, all unchecked.
 $UiBundles = [ordered]@{
-    'q-start'      = 'Cleaner Start & notifications'
-    'q-explorer'   = 'Files, Explorer & storage'
-    'q-visual'     = 'Animations & transparency'
-    'q-health'     = 'Healthy Windows & reports'
-    'q-privacy'    = 'Less tracking & personalized ads'
-    'q-background' = 'Fewer startup & background apps'
-    'q-debloat'    = 'Remove apps I don''t use'
-    'q-network'    = 'Stable network & DNS'
-    'q-game-mode'  = 'Game Mode, no recording'
-    'q-graphics'   = 'Graphics & display smoothness'
-    'q-input'      = 'Mouse & keyboard feel'
-    'q-power'      = 'Performance or battery'
+    'q-activity'    = @{ text = 'Activity history';               ids = @('NX13-002','NX13-006') }
+    'q-telemetry'   = @{ text = 'Telemetry & diagnostics';        ids = @('NX13-004','NX13-008','NX13-009') }
+    'q-ads'         = @{ text = 'Advertising & tailored content'; ids = @('NX13-001','NX13-003','NX13-007') }
+    'q-location'    = @{ text = 'Location & app permissions';     ids = @('NX13-005') }
+    'q-suggestions' = @{ text = 'Suggested apps & tips';          ids = @('NX01-003') }
+    'q-visual'      = @{ text = 'Visual effects';                 ids = @('NX15-001','NX15-002','NX15-003') }
+    'q-bgapps'      = @{ text = 'Background apps';                ids = @('NX01-008') }
+    'q-services'    = @{ text = 'Windows services';               ids = @('NX11-008','NX11-009','NX11-016') }
+    'q-delivery'    = @{ text = 'Delivery Optimization';          ids = @('NX01-011') }
+    'q-storage'     = @{ text = 'Storage Sense policy';           ids = @('NX06-004') }
 }
-$UiBundleGroups = @{}
-foreach ($q in $UiBundles.Keys) { $UiBundleGroups[$q] = @($q) }
-$UiGroupBundle = @{}
-foreach ($q in $UiBundleGroups.Keys) {
-    foreach ($g in @($UiBundleGroups[$q])) {
-        if ($UiGroupBundle.ContainsKey($g)) { throw "UI: group '$g' mapped to two choices" }
-        $UiGroupBundle[$g] = $q
+if ($UiBundles.Count -ne 10) { throw "UI: expected 10 checkboxes, found $($UiBundles.Count)" }
+$UiIdToBundle = @{}
+foreach ($b in $UiBundles.Keys) {
+    foreach ($id in @($UiBundles[$b].ids)) {
+        if ($UiIdToBundle.ContainsKey([string]$id)) {
+            throw "UI: $id assigned to both '$($UiIdToBundle[[string]$id])' and '$b'"
+        }
+        $UiIdToBundle[[string]$id] = [string]$b
     }
 }
-$UiDefaultChecked = @{ 'q-health' = $true }
 # First page: form factor radio. Desktop and Laptop are mutually exclusive, so a
 # radio page is used (checkboxes cannot enforce a single choice). Hardware-specific
-# tweak ids are re-gated from their QoL choice to the matching form-factor option.
+# tweak ids are re-gated from a checkbox to the matching form-factor option.
 $UiFormFactorOptions = @(
     @{ name = 'ff-desktop'; text = 'Desktop PC' }
     @{ name = 'ff-laptop';  text = 'Laptop' }
@@ -668,14 +653,22 @@ $UiFormFactor = @{
     'NX10-007' = 'ff-laptop'   # AC/DC thermal report (laptop)
     'NX09-002' = 'ff-desktop'  # Ultimate Performance provisioning (desktop)
 }
-# Three QoL pages plus the form-factor page = four wizard pages (the hard budget).
-# AME rules: CheckboxPage Description 50-85 chars, max 4 options/page; RadioPage
-# here has exactly two options.
+# Three checkbox pages plus the form-factor page = four wizard pages (hard budget).
+# Layout 4 / 2 / 4: page 3 has two options because four is a ceiling, not a minimum.
 $UiPages = @(
-    @{ desc = 'Everyday: cleaner Start, files/storage, visuals and Windows health.'; bundles = @('q-start','q-explorer','q-visual','q-health') }
-    @{ desc = 'Privacy, apps and network: less tracking, fewer background apps, DNS.'; bundles = @('q-privacy','q-background','q-debloat','q-network') }
-    @{ desc = 'Gaming and input: Game Mode, graphics, mouse/keyboard and power.'; bundles = @('q-game-mode','q-graphics','q-input','q-power') }
+    @{ title = '01 - Privacy & Data'; desc = 'Control what Windows collects, personalizes and shares.'; bundles = @('q-activity','q-telemetry','q-ads','q-location') }
+    @{ title = '02 - Windows Experience'; desc = 'Reduce suggestions and visual effects across the shell.'; bundles = @('q-suggestions','q-visual') }
+    @{ title = '03 - Background & Maintenance'; desc = 'Control background activity, services, updates and storage cleanup.'; bundles = @('q-bgapps','q-services','q-delivery','q-storage') }
 )
+if ($UiPages.Count -ne 3) { throw "UI: expected 3 checkbox pages, found $($UiPages.Count)" }
+$placedBundles = @()
+foreach ($p in $UiPages) {
+    if (@($p.bundles).Count -gt 4) { throw "UI: page '$($p.desc)' exceeds 4 options" }
+    $placedBundles += @($p.bundles)
+}
+if ((@($placedBundles | Select-Object -Unique)).Count -ne $UiBundles.Count) {
+    throw 'UI: every checkbox must be placed on exactly one page'
+}
 
 foreach ($c in $categories) {
     $ordered = Get-NxStableDependencyOrder $c.tweaks
@@ -759,15 +752,16 @@ foreach ($c in $categories) {
         if ($items.Count -eq 0 -and $actions.Count -eq 0) {
             $warnings.Add("$($t.id): option emitted with zero actions (status '$($t.status)' - registry authors must add apply.actions before release)")
         }
-        $catCode = [System.IO.Path]::GetFileNameWithoutExtension([string]$c.file)
-        $groupId = 'g-session'
-        if ($UiIdOverrides.ContainsKey([string]$t.id)) { $groupId = [string]$UiIdOverrides[[string]$t.id] }
-        elseif ($UiCategoryDefault.ContainsKey($catCode)) { $groupId = [string]$UiCategoryDefault[$catCode] }
-        $wizardInclude = $true; $excludeReason = ''
+        $isMapped = $UiIdToBundle.ContainsKey([string]$t.id)
+        $groupId = 'not-in-surface'
+        if ($isMapped) { $groupId = [string]$UiIdToBundle[[string]$t.id] }
+        $wizardInclude = $isMapped
+        $excludeReason = 'not in the approved 10-option surface (CLI-only)'
+        if ($isMapped) { $excludeReason = '' }
         if ([bool]$t.presetExcluded) {
             $wizardInclude = $false
             $excludeReason = 'presetExcluded: tooling-only (individually selectable via the NXCore CLI with explicit consent)'
-        } else {
+        } elseif ($isMapped) {
             foreach ($it in $items) {
                 if ($it.kind -eq 'powerShell') {
                     $fnName = ([string]$it.command).Split(' ')[0]
@@ -776,10 +770,13 @@ foreach ($c in $categories) {
             }
         }
         $bundleOption = $groupId
-        if ($UiGroupBundle.ContainsKey($groupId)) { $bundleOption = [string]$UiGroupBundle[$groupId] }
-        # Hardware-specific tweaks follow the Desktop/Laptop radio instead of the
-        # QoL choice so a laptop never receives desktop-only settings and vice versa.
-        if ($UiFormFactor.ContainsKey([string]$t.id)) { $bundleOption = [string]$UiFormFactor[[string]$t.id] }
+        # Hardware-specific tweaks follow the Desktop/Laptop radio instead of a
+        # checkbox so a laptop never receives desktop-only settings and vice versa.
+        if ($UiFormFactor.ContainsKey([string]$t.id)) {
+            $bundleOption = [string]$UiFormFactor[[string]$t.id]
+            $wizardInclude = $true
+            $excludeReason = ''
+        }
         $selectable += @{
             tweak = $t
             option = ([string]$t.id).ToLowerInvariant()
@@ -799,6 +796,44 @@ foreach ($c in $categories) {
         rollbackRouted = $rollbackTweaks
         selectable = $selectable
     }
+}
+
+# ---- UI surface validation (fail closed) ----
+$selectableById = @{}
+foreach ($cat in $model.categories) {
+    foreach ($e in @($cat.selectable)) {
+        $tid = [string]$e.tweak.id
+        if ($selectableById.ContainsKey($tid)) { throw "UI: duplicate selectable tweak id $tid" }
+        $selectableById[$tid] = $e
+    }
+}
+$mappedIds = @()
+foreach ($b in $UiBundles.Keys) {
+    foreach ($id in @($UiBundles[$b].ids)) {
+        $sid = [string]$id
+        if (-not $selectableById.ContainsKey($sid)) { throw "UI: bundle '$b' references unknown tweak $sid" }
+        $e = $selectableById[$sid]
+        if ([bool]$e.tweak.presetExcluded) { throw "UI: bundle '$b' includes presetExcluded tweak $sid" }
+        if (-not $e.wizardInclude) { throw "UI: bundle '$b' includes $sid but it is not emit-able ($($e.wizardExcludeReason))" }
+        $mappedIds += $sid
+    }
+}
+if ((@($mappedIds | Select-Object -Unique)).Count -ne $mappedIds.Count) {
+    throw 'UI: a tweak is mapped to more than one checkbox'
+}
+foreach ($e in $selectableById.Values) {
+    if (-not $e.wizardInclude) { continue }
+    $tid = [string]$e.tweak.id
+    if (-not $UiIdToBundle.ContainsKey($tid) -and -not $UiFormFactor.ContainsKey($tid)) {
+        throw "UI: $tid is wizard-visible but mapped to no checkbox or form factor"
+    }
+}
+foreach ($id in $UiFormFactor.Keys) {
+    $sid = [string]$id
+    if (-not $selectableById.ContainsKey($sid)) { throw "UI: form-factor target $sid is missing from the registry" }
+    if ($UiIdToBundle.ContainsKey($sid)) { throw "UI: form-factor target $sid is also a checkbox member" }
+    if ([bool]$selectableById[$sid].tweak.presetExcluded) { throw "UI: form-factor target $sid is presetExcluded" }
+    if (-not $selectableById[$sid].wizardInclude) { throw "UI: form-factor target $sid is not emit-able" }
 }
 
 if ($errors.Count -gt 0) {
@@ -930,7 +965,7 @@ function New-NxPlaybookConf($Model) {
     $L.Add('    <ShortDescription>' + (ConvertTo-NxXmlText 'Selective, journaled Windows 11 configuration with NEXTRIX-owned rollback.') + '</ShortDescription>')
     $L.Add('    <Description><![CDATA[')
     $L.Add('NEXTRIX is a journaled Windows 11 quality-of-life playbook. Pick Desktop or Laptop,')
-    $L.Add('then the everyday, privacy and gaming choices you want. Only selected tweaks run;')
+    $L.Add('then the privacy, experience and background choices you want. Only selected tweaks run;')
     $L.Add('every change is journaled by NxCore and can be undone from the command line.')
     $L.Add('No performance claims - validate on your own hardware.]]>')
     $L.Add('    </Description>')
@@ -983,37 +1018,41 @@ function New-NxPlaybookConf($Model) {
     $L.Add('            </Options>')
     $L.Add('        </RadioPage>')
 
-    # QoL choice pages (see $UiBundles/$UiPages). AME rules enforced:
+    # Checkbox pages (see $UiBundles/$UiPages). AME rules enforced:
     # CheckboxPage Description 50-85 chars, short option Text, max 4 options/page,
-    # and a hard 4-page budget (1 form-factor page + 3 selection pages).
+    # hard 4-page budget (1 form-factor page + 3 selection pages), all unchecked.
     $includedBundles = @()
+    $checkboxCount = 0
     foreach ($page in $UiPages) {
         $pageNo++
         $desc = [string]$page.desc
+        $title = [string]$page.title
         if ($desc.Length -lt 50 -or $desc.Length -gt 85) { throw "UI page description length $($desc.Length) outside AME 50-85: '$desc'" }
+        if ([string]::IsNullOrWhiteSpace($title)) { throw "UI page '$desc' has no heading" }
+        if ($title.Length -gt 40) { throw "UI page heading over 40 chars: '$title'" }
         $opts = @()
         foreach ($b in @($page.bundles)) {
             $count = 0
             foreach ($cat in $Model.categories) {
-                foreach ($g in @($UiBundleGroups[[string]$b])) {
-                    $count += @($cat.selectable | Where-Object { $_.wizardInclude -and $_.group -eq $g }).Count
-                }
+                $count += @($cat.selectable | Where-Object { $_.wizardInclude -and $_.groupOption -eq [string]$b }).Count
             }
-            if ($count -eq 0) { continue }
-            $bText = [string]$UiBundles[[string]$b]
+            if ($count -eq 0) { throw "UI choice '$b' has no emit-able tweaks" }
+            $bText = [string]$UiBundles[[string]$b].text
             if ([string]::IsNullOrWhiteSpace($bText)) { throw "UI choice '$b' has no display text" }
             if ($bText.Length -gt 40) { throw "UI option text over 40 chars: '$bText'" }
-            $opts += @{ name = [string]$b; text = $bText; checked = [bool]$UiDefaultChecked[[string]$b] }
+            $opts += @{ name = [string]$b; text = $bText }
             $includedBundles += [string]$b
         }
         if ($opts.Count -eq 0) { continue }
         if ($opts.Count -gt 4) { throw "UI page exceeds 4 options (AME engine limit): '$desc'" }
-        $L.Add('        <CheckboxPage IsRequired="true" Description="' + (ConvertTo-NxXmlAttr $desc) + '">')
+        $checkboxCount += $opts.Count
+        # IsRequired=false: the approved surface defaults every checkbox to off and
+        # the Minimal profile selects nothing, so the page must not force a choice.
+        $L.Add('        <CheckboxPage IsRequired="false" Description="' + (ConvertTo-NxXmlAttr $desc) + '">')
+        $L.Add('            <TopLine Text="' + (ConvertTo-NxXmlAttr $title) + '"/>')
         $L.Add('            <Options>')
         foreach ($o in $opts) {
-            $checkedAttr = 'false'
-            if ($o.checked) { $checkedAttr = 'true' }
-            $L.Add('                <CheckboxOption IsChecked="' + $checkedAttr + '">')
+            $L.Add('                <CheckboxOption IsChecked="false">')
             $L.Add('                    <Text>' + (ConvertTo-NxXmlText $o.text) + '</Text>')
             $L.Add('                    <Name>' + (ConvertTo-NxXmlText $o.name) + '</Name>')
             $L.Add('                </CheckboxOption>')
@@ -1021,6 +1060,7 @@ function New-NxPlaybookConf($Model) {
         $L.Add('            </Options>')
         $L.Add('        </CheckboxPage>')
     }
+    if ($checkboxCount -ne 10) { throw "UI: emitted $checkboxCount checkboxes, expected 10" }
     $allowedUiOptions = @($includedBundles) + @($UiFormFactorOptions | ForEach-Object { [string]$_.name })
     foreach ($cat in $Model.categories) {
         foreach ($e in @($cat.selectable | Where-Object { $_.wizardInclude })) {
@@ -1044,8 +1084,8 @@ function New-NxMainYml($Model) {
     $L.Add("# Generated by tools/Invoke-NxBuild.ps1 (playbook version $($Model.version)).")
     $L.Add('# Runtime contract (ADR-006): NxJournal/NxRollback is the sole rollback authority;')
     $L.Add('# this playbook is apply-and-select only - the platform provides no uninstall.')
-    $L.Add('# Order: (1) MANDATORY NxCore pre-flight, (2) per-category task files in wave')
-    $L.Add('# order (NX16 first: the recovery substrate). Rollback is deliberately NOT a')
+    $L.Add('# Order: (1) MANDATORY NxCore pre-flight, (2) per-category task files with')
+    $L.Add('# wizard-visible actions in wave order; empty categories are not referenced. Rollback is deliberately NOT a')
     $L.Add('# playbook action: undoing changes is a CLI operation (Invoke-NxRollback).')
     $L.Add('# Bundled NxCore modules are declared in')
     $L.Add('# Executables/nxcore-manifest.json and copied into Executables/ at packaging')
@@ -1068,10 +1108,18 @@ function New-NxMainYml($Model) {
     foreach ($cat in $Model.categories) {
         $wavePos++
         $nSel = @($cat.selectable).Count
+        $nEmit = @($cat.selectable | Where-Object { $_.wizardInclude }).Count
         $nPf = @($cat.preflightRouted).Count
         $nRb = @($cat.rollbackRouted).Count
         $L.Add("  # 2.$wavePos) Category $($cat.name) ($($cat.categoryName)) - wave position $wavePos")
-        $L.Add("  #    $nSel selectable option(s), $nPf routed to the pre-flight, $nRb CLI-only rollback entries (not applied).")
+        if ($nEmit -eq 0) {
+            # An empty task file is never referenced: YAML `actions:` with no items is
+            # not a valid action list, and this category has no wizard-visible tweak.
+            $L.Add("  #    no wizard-visible actions in the approved surface; task file not referenced ($nPf pre-flight, $nRb CLI-only rollback).")
+            $L.Add('')
+            continue
+        }
+        $L.Add("  #    $nEmit wizard-visible option(s) of $nSel selectable; $nPf routed to the pre-flight, $nRb CLI-only rollback entries (not applied).")
         $L.Add('  - !task: {path: ' + (ConvertTo-NxYq ("Tasks/$($cat.name.ToLowerInvariant()).yml")) + '}')
         $L.Add('')
     }
@@ -1115,13 +1163,18 @@ function New-NxPreflightYml($Model) {
 function New-NxCategoryYml($Model, $Cat) {
     $L = New-NxLineList
     $nSel = @($Cat.selectable).Count
+    $nEmit = @($Cat.selectable | Where-Object { $_.wizardInclude }).Count
     $nPf = @($Cat.preflightRouted).Count
     $nRb = @($Cat.rollbackRouted).Count
     $L.Add('# NEXTRIX category task file. GENERATED FILE, do not edit by hand.')
     $L.Add("# Source: registry/$($Cat.file) ($($Cat.categoryName)). Playbook version $($Model.version).")
-    $L.Add('# Every action is option-gated (option name = QoL choice or form factor):')
-    $L.Add('# unselected choices and the other form factor never run. Advanced/troubleshooting')
-    $L.Add('# entries are CLI-only and absent.')
+    if ($nEmit -eq 0) {
+        $L.Add('# No wizard-visible actions in the approved surface; this task is not referenced by main.yml.')
+    } else {
+        $L.Add('# Every action is option-gated (option name = checkbox or form factor):')
+        $L.Add('# unselected choices and the other form factor never run. Advanced/troubleshooting')
+        $L.Add('# entries are CLI-only and absent.')
+    }
     if ($nPf -gt 0 -or $nRb -gt 0) {
         $routed = @()
         if ($nPf -gt 0) { $routed += (@($Cat.preflightRouted | ForEach-Object { "$($_.id) -> Tasks/nxcore.yml (unconditional pre-flight)" }) -join ', ') }
@@ -1132,12 +1185,18 @@ function New-NxCategoryYml($Model, $Cat) {
     $L.Add('title: ' + (ConvertTo-NxYq ("NEXTRIX $($Cat.name) - $($Cat.categoryName)")))
     $L.Add('description: >')
     $L.Add("  Generated from registry/$($Cat.file): $nSel selectable tweak option(s)")
+    if ($nEmit -eq 0) { $L.Add('  No wizard-visible actions in the approved ten-checkbox surface (CLI-only).') }
     if ($nPf -gt 0) { $L.Add("  and $nPf tweak(s) routed to the mandatory pre-flight") }
     if ($nRb -gt 0) { $L.Add("  and $nRb CLI-only rollback entries (rollback is never an install action)") }
-    $L.Add('  (option names are QoL choices or the Desktop/Laptop form factor). Function')
+    $L.Add('  (option names are checkboxes or the Desktop/Laptop form factor). Function')
     $L.Add('  actions run the journaled NxCore engine; registry actions run the journaled')
     $L.Add('  Invoke-NxRegistryTweak pipeline (capture -> journal -> apply -> verify), never a raw engine write.')
     $L.Add('actions:')
+    if ($nEmit -eq 0) {
+        # Valid YAML, no effects: main.yml does not reference categories with no
+        # wizard-visible action. An empty `actions:` value is not an action list.
+        $L.Add("  - !status: {status: 'No wizard-visible actions in the approved surface; not referenced by main.yml.'}")
+    }
     foreach ($entry in $Cat.selectable) {
         $t = $entry.tweak
         if (-not $entry.wizardInclude) { continue }   # tooling-only: presetExcluded or pending engine function
@@ -1218,6 +1277,22 @@ function New-NxManifestJson($Model, $Inventory, $EngineFiles, $RegFiles) {
 }
 
 # ----------------------------------------------------------------------------
+# ----------------------------------------------------------------------------
+# Brand icon: AME convention is a 256px-wide playbook.png at the playbook root.
+# ----------------------------------------------------------------------------
+$brandIcon = Join-Path $PSScriptRoot '..\branding\exports\logo\nextrix-icon-256.png'
+if (-not (Test-Path -LiteralPath $brandIcon)) {
+    Write-Output "FATAL: missing brand icon '$brandIcon' - run tools/Invoke-NxBrandExport.ps1 first."
+    exit 1
+}
+Add-Type -AssemblyName System.Drawing
+$brandBmp = [System.Drawing.Bitmap]::FromFile($brandIcon)
+try { $brandWidth = $brandBmp.Width } finally { $brandBmp.Dispose() }
+if ($brandWidth -ne 256) {
+    Write-Output "FATAL: playbook.png must be 256px wide ('$brandIcon' is $brandWidth px)."
+    exit 1
+}
+
 # Render everything (DryRun prints the graph; real runs write files)
 # ----------------------------------------------------------------------------
 $renderedFiles = @()
@@ -1287,6 +1362,7 @@ if ($DryRun) {
     Write-Output ''
     Write-Output 'Files that would be written:'
     foreach ($rf in $renderedFiles) { Write-Output "  $OutDir\$($rf.path)" }
+    Write-Output "  $OutDir\playbook.png (copied from branding/exports/logo/nextrix-icon-256.png)"
     if ($warnings.Count -gt 0) {
         Write-Output ''
         Write-Output "Warnings ($($warnings.Count)):"
@@ -1320,6 +1396,10 @@ foreach ($rf in $renderedFiles) {
     Write-Output "wrote: $target"
 }
 
+$playbookPng = Join-Path $OutDir 'playbook.png'
+Copy-Item -LiteralPath $brandIcon -Destination $playbookPng -Force
+Write-Output "copied: $playbookPng"
+
 Write-Output ''
 Write-Output "Playbook '$NxName' v$Version generated from $($regFiles.Count) registry file(s), $($allTweaks.Count) tweak(s)."
 Write-Output ("Options: " + (@($model.categories | ForEach-Object { "$($_.name)=$(@($_.selectable).Count)" }) -join ', ') + "; rollback: CLI-only (no wizard undo page).")
@@ -1330,5 +1410,5 @@ if ($warnings.Count -gt 0) {
     Write-Output "Warnings ($($warnings.Count)):"
     foreach ($w in $warnings) { Write-Output "  - $w" }
 }
-Write-Output "RESULT: OK - $($renderedFiles.Count) file(s) written, $($errors.Count) error(s), $($warnings.Count) warning(s)."
+Write-Output "RESULT: OK - $($renderedFiles.Count) generated file(s) + playbook.png written, $($errors.Count) error(s), $($warnings.Count) warning(s)."
 exit 0

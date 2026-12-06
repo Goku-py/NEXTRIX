@@ -1,28 +1,16 @@
 # NEXTRIX category task file. GENERATED FILE, do not edit by hand.
-# Source: registry/NX09.json (Power Management). Playbook version 0.9.4.
-# Every action is option-gated (option name = QoL choice or form factor):
+# Source: registry/NX09.json (Power Management). Playbook version 0.10.0.
+# Every action is option-gated (option name = checkbox or form factor):
 # unselected choices and the other form factor never run. Advanced/troubleshooting
 # entries are CLI-only and absent.
 ---
 title: 'NEXTRIX NX09 - Power Management'
 description: >
   Generated from registry/NX09.json: 15 selectable tweak option(s)
-  (option names are QoL choices or the Desktop/Laptop form factor). Function
+  (option names are checkboxes or the Desktop/Laptop form factor). Function
   actions run the journaled NxCore engine; registry actions run the journaled
   Invoke-NxRegistryTweak pipeline (capture -> journal -> apply -> verify), never a raw engine write.
 actions:
-
-  # 'NX09-001 Active power plan selection'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Set-NxActivePowerPlan -TargetPlan 'HighPerformance' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'Selection'
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-power'
-    weight: 2
 
   # 'NX09-002 Ultimate Performance provisioning'
   - !powerShell:
@@ -34,18 +22,6 @@ actions:
     runas: currentUserElevated
     errorAction: Notify
     option: 'ff-desktop'
-    weight: 2
-
-  # 'NX09-003 Custom NEXTRIX plan generation'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      New-NxCustomPowerPlan -TemplatePlan 'SCHEME_CURRENT' -PlanName 'NEXTRIX Custom Plan' -DestinationGuid '6e657472-6978-4e58-5452-49584353544d' -Overrides '@{subgroupGuid=501a4d13-42af-4429-9fd1-a8218c268e20; settingGuid=ee12f906-d277-404b-b6da-e5fa1a576df5; acIndex=0; dcIndex=0}' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'Selection'
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-power'
     weight: 2
 
   # 'NX09-004 PCIe ASPM link policy'
@@ -72,54 +48,6 @@ actions:
     option: 'ff-laptop'
     weight: 2
 
-  # 'NX09-006 Display timeout configuration'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Set-NxDisplayTimeout -AcSeconds 0 -DcSeconds 300 -SchemeGuid 'SCHEME_CURRENT' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-power'
-    weight: 2
-
-  # 'NX09-007 Sleep configuration'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Set-NxSleepTimeout -AcSeconds 0 -DcSeconds 900 -SchemeGuid 'SCHEME_CURRENT' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-power'
-    weight: 2
-
-  # 'NX09-008 Hibernate configuration'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Set-NxHibernate -Enabled:$false -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'Selection'
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-power'
-    weight: 2
-
-  # 'NX09-009 Fast Startup configuration'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Set-NxFastStartup -Enabled:$false -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'Selection'
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-power'
-    weight: 2
-
   # 'NX09-010 Lid close behavior (laptops)'
   - !powerShell:
     command: |
@@ -142,52 +70,6 @@ actions:
     runas: currentUserElevated
     errorAction: Notify
     option: 'ff-laptop'
-    weight: 2
-
-  # 'NX09-012 OEM performance mode detection'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Get-NxOemPerformanceMode
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-power'
-    weight: 2
-
-  # 'NX09-013 Power plan export/import/restore tooling'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Export-NxPowerPlan -SchemeGuid 'SCHEME_CURRENT' -OutputPath '<user-chosen folder or .pow path>' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approval 'Selection'
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-power'
-    weight: 2
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Import-NxPowerPlan -FilePath '<user-chosen .pow>' -TargetGuid '<non-stock, non-active GUID>' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'Selection'
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-power'
-    weight: 2
-
-  # 'NX09-014 Energy report (powercfg /energy)'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Invoke-NxEnergyReport -OutputFolder '<user-chosen folder>' -DurationSeconds 60 -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal')
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-power'
     weight: 2
 
   # 'NX09-015 Battery report (powercfg /batteryreport)'

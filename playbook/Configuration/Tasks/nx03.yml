@@ -1,37 +1,13 @@
 # NEXTRIX category task file. GENERATED FILE, do not edit by hand.
-# Source: registry/NX03.json (CPU & Processor Configuration). Playbook version 0.9.4.
-# Every action is option-gated (option name = QoL choice or form factor):
-# unselected choices and the other form factor never run. Advanced/troubleshooting
-# entries are CLI-only and absent.
+# Source: registry/NX03.json (CPU & Processor Configuration). Playbook version 0.10.0.
+# No wizard-visible actions in the approved surface; this task is not referenced by main.yml.
 ---
 title: 'NEXTRIX NX03 - CPU & Processor Configuration'
 description: >
   Generated from registry/NX03.json: 13 selectable tweak option(s)
-  (option names are QoL choices or the Desktop/Laptop form factor). Function
+  No wizard-visible actions in the approved ten-checkbox surface (CLI-only).
+  (option names are checkboxes or the Desktop/Laptop form factor). Function
   actions run the journaled NxCore engine; registry actions run the journaled
   Invoke-NxRegistryTweak pipeline (capture -> journal -> apply -> verify), never a raw engine write.
 actions:
-
-  # 'NX03-006 CPU power throttling policy'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Set-NxPowerThrottlingPolicy -Mode 'Disabled' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'Selection'
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-power'
-    weight: 2
-
-  # 'NX03-013 CPU inventory & frequency report'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Get-NxCpuInventoryReport
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-power'
-    weight: 2
+  - !status: {status: 'No wizard-visible actions in the approved surface; not referenced by main.yml.'}

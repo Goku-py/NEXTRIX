@@ -1,28 +1,16 @@
 # NEXTRIX category task file. GENERATED FILE, do not edit by hand.
-# Source: registry/NX07.json (Network Optimization). Playbook version 0.9.4.
-# Every action is option-gated (option name = QoL choice or form factor):
+# Source: registry/NX07.json (Network Optimization). Playbook version 0.10.0.
+# Every action is option-gated (option name = checkbox or form factor):
 # unselected choices and the other form factor never run. Advanced/troubleshooting
 # entries are CLI-only and absent.
 ---
 title: 'NEXTRIX NX07 - Network Optimization'
 description: >
   Generated from registry/NX07.json: 22 selectable tweak option(s)
-  (option names are QoL choices or the Desktop/Laptop form factor). Function
+  (option names are checkboxes or the Desktop/Laptop form factor). Function
   actions run the journaled NxCore engine; registry actions run the journaled
   Invoke-NxRegistryTweak pipeline (capture -> journal -> apply -> verify), never a raw engine write.
 actions:
-
-  # 'NX07-001 Adapter inventory & capability report'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Get-Nx07AdapterInventory
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-network'
-    weight: 2
 
   # 'NX07-002 Adapter power management'
   - !powerShell:
@@ -48,18 +36,6 @@ actions:
     option: 'ff-laptop'
     weight: 2
 
-  # 'NX07-013 Wi-Fi preferred band'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Set-Nx07WifiPreferredBand -Band 'Prefer5GHz' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'Selection'
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-network'
-    weight: 2
-
   # 'NX07-015 Wi-Fi transmit power'
   - !powerShell:
     command: |
@@ -70,28 +46,4 @@ actions:
     runas: currentUserElevated
     errorAction: Notify
     option: 'ff-laptop'
-    weight: 2
-
-  # 'NX07-016 DNS configuration'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Set-Nx07DnsConfiguration -ServerAddresses '1.1.1.1,1.0.0.1' -Ipv6ServerAddresses '2606:4700:4700::1111,2606:4700:4700::1001' -ProbeName 'dns.msftncsi.com' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'SelectionPlusConfirmation'
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-network'
-    weight: 2
-
-  # 'NX07-019 Network diagnostics report'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Get-Nx07NetworkDiagnosticReport -PathPingTarget '' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approval 'Selection'
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-network'
     weight: 2

@@ -16,7 +16,7 @@ registry/NX*.json
       v
 tools/Invoke-NxBuild.ps1 -Version X.Y.Z
       |
-      |  playbook.conf, Configuration/**, Executables/nxcore-manifest.json
+      |  playbook.conf, playbook.png, Configuration/**, Executables/nxcore-manifest.json
       v
 tools/New-NxPackage.ps1 -Version X.Y.Z
       |
@@ -74,7 +74,7 @@ What the tool does:
 
 1. Runs `tools/Invoke-NxBuild.ps1 -Version <v>` unless skipped. The generator writes the canonical `playbook/` tree. Regeneration is semantically deterministic; if the tracked manifest was produced by a different PowerShell edition, the pretty-print/line endings can differ while the JSON content is identical - use `-SkipPlaybookGenerate` when the committed tree is the release source.
 2. Creates `<OutDir>\NEXTRIX-v<v>` from scratch (an existing staging tree for the same version is removed; the tool refuses a staging path outside `-OutDir` and refuses `-OutDir` at/above the repository root).
-3. Copies `playbook.conf`, `Configuration/**`, and `Executables/nxcore-manifest.json`.
+3. Copies `playbook.conf`, `playbook.png` (256px AME icon), `Configuration/**`, and `Executables/nxcore-manifest.json`.
 4. Flattens the runtime engine into `Executables\NxCore\`:
    - `src/nxcore/Nx*.ps1` (core modules)
    - `src/nxcore/functions/*.ps1` (category engines NX01-NX20 except NX18)
@@ -90,6 +90,7 @@ What the tool does:
 ```text
 build/package/NEXTRIX-v0.6.0/
   playbook.conf
+  playbook.png
   Configuration/
     main.yml
     Tasks/  nx01.yml .. nx20.yml, nxcore.yml      (21 task files)

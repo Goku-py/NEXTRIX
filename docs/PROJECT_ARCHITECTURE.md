@@ -84,7 +84,24 @@ Native PowerShell, no external dependencies. Fails the build on:
 
 ### 3.3 Playbook build (`tools/Invoke-NxBuild.ps1`)
 
-Generates AME Wizard playbook source from the registry (modular per-category feature files, shared logic separated per directive Section 12), declares supported builds, and enforces the Section 15 preset exclusions **mechanically**: any tweak flagged `presetExcluded: true` cannot be emitted into a preset feature group — it can only exist as an individually selected, explained, consent-gated feature. Schema specifics of generation are pending R6 platform research (PD-2).
+Generates AME Wizard playbook source from the registry (modular per-category feature files, shared logic separated per directive Section 12), declares supported builds, and enforces the Section 15 preset exclusions **mechanically**: any tweak flagged `presetExcluded: true` cannot be emitted into a preset feature group — it can only exist as an individually selected, explained, consent-gated feature. Page/action schema follows the documented AME v0.8.4 feature model (`r6-hone-amewizard.md`).
+
+#### 3.3.1 Approved selection surface (v0.10.0)
+
+Four pages, ten checkboxes, 2 form-factor radio options. Every checkbox page emits a `TopLine` heading (`01 - Privacy & Data`, `02 - Windows Experience`, `03 - Background & Maintenance`) plus its 50-85 character `Description`. Every checkbox owns an explicit NEXTRIX id allowlist; category defaults are not used, so a new registry entry cannot join a checkbox silently. All checkboxes default to unchecked (`IsChecked="false"`) and the checkbox pages emit `IsRequired="false"`, so the Minimal path can run with no checkbox selected (the form factor still applies its hardware tweaks).
+
+| Page | Description chars | Checkboxes (NEXTRIX ids) |
+|---|---|---|
+| 1 - Form factor | 67 (RadioPage) | Desktop (`ff-desktop`), Laptop (`ff-laptop`) |
+| 2 - 01 Privacy & Data | 55 | Activity history (NX13-002/006); Telemetry & diagnostics (NX13-004/008/009); Advertising & tailored content (NX13-001/003/007); Location & app permissions (NX13-005) |
+| 3 - 02 Windows Experience | 55 | Suggested apps & tips (NX01-003); Visual effects (NX15-001/002/003) |
+| 4 - 03 Background & Maintenance | 67 | Background apps (NX01-008); Windows services (NX11-008/009/016); Delivery Optimization (NX01-011); Storage Sense policy (NX06-004) |
+
+Overlap rules: Activity, Telemetry and Advertising targets are disjoint; `DiagTrack` is in no checkbox; Services owns WSearch/SysMain/Maps; indexing scope stays CLI-only. IPv6, IPv4 preference and Teredo remain CLI-only and mutually exclusive. Notifications and Explorer views are excluded. Form-factor targets are never checkbox members.
+
+Documented selection profiles (no interactive preset control): **Minimal** - form factor only (no checkboxes); **Balanced** - Activity history, Suggested apps & tips, Visual effects, Background apps, Delivery Optimization; **Privacy-focused** - Activity history, Telemetry & diagnostics, Advertising & tailored content, Location & app permissions, Suggested apps & tips, Background apps, Windows services.
+
+The generator fails closed unless there are exactly 10 checkboxes on 3 checkbox pages, at most 4 options per page, labels <= 40 characters, descriptions 50-85 characters, every mapped id exists and is emit-able, no id belongs to two checkboxes, and no form-factor target is also a checkbox member.
 
 ### 3.4 NXCore runtime helpers (`src/nxcore/`, bundled)
 

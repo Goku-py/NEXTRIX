@@ -1,13 +1,13 @@
 # NEXTRIX category task file. GENERATED FILE, do not edit by hand.
-# Source: registry/NX17.json (Advanced Windows Configuration). Playbook version 0.9.4.
-# Every action is option-gated (option name = QoL choice or form factor):
-# unselected choices and the other form factor never run. Advanced/troubleshooting
-# entries are CLI-only and absent.
+# Source: registry/NX17.json (Advanced Windows Configuration). Playbook version 0.10.0.
+# No wizard-visible actions in the approved surface; this task is not referenced by main.yml.
 ---
 title: 'NEXTRIX NX17 - Advanced Windows Configuration'
 description: >
   Generated from registry/NX17.json: 14 selectable tweak option(s)
-  (option names are QoL choices or the Desktop/Laptop form factor). Function
+  No wizard-visible actions in the approved ten-checkbox surface (CLI-only).
+  (option names are checkboxes or the Desktop/Laptop form factor). Function
   actions run the journaled NxCore engine; registry actions run the journaled
   Invoke-NxRegistryTweak pipeline (capture -> journal -> apply -> verify), never a raw engine write.
 actions:
+  - !status: {status: 'No wizard-visible actions in the approved surface; not referenced by main.yml.'}

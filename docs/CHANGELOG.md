@@ -2,6 +2,16 @@
 
 All notable changes to the NEXTRIX repository. Dates are ISO. Statuses follow the verification ladder in `TWEAK_CLASSIFICATION.md`.
 
+## 2026-12-06 - Approved selection surface: 4 pages / 10 checkboxes (v0.10.0)
+
+- **Scope reconciled against WinUtil 26.11.13.** The 40 `WPFTweaks*` entries were reduced to the approved 35-entry working set and classified once each: 11 implemented and applicable, 3 defined but not applicable, 8 missing registry implementation, 13 rejected or policy-excluded. Removed from the boundary: RemoveEdge, BlockAdobeNet, DiskCleanup, DisableNotifications, DisableExplorerAutoDiscovery. Full matrix: `docs/WINUTIL_SCOPE_PROPOSAL.md`.
+- **Wizard surface rebuilt to the approved layout.** Page 1 Desktop/Laptop; Page 2 `01 - Privacy & Data` (Activity history, Telemetry & diagnostics, Advertising & tailored content, Location & app permissions); Page 3 `02 - Windows Experience` (Suggested apps & tips, Visual effects); Page 4 `03 - Background & Maintenance` (Background apps, Windows services, Delivery Optimization, Storage Sense policy). Four pages, ten checkboxes (4/2/4), every label at most 30 characters and every page description inside the AME 50-85 character limit. The three checkbox pages carry their `01`/`02`/`03` headings in `TopLine`.
+- **Explicit id allowlists replace category defaults.** Each checkbox maps to named NEXTRIX ids only; a future registry entry cannot silently join a checkbox. Activity, Telemetry and Advertising targets are disjoint; `DiagTrack` is in no checkbox; Services owns WSearch, SysMain and Maps; Search indexing stays CLI-only. IPv6, IPv4 preference and Teredo remain CLI-only and mutually exclusive.
+- **All checkboxes default unchecked**, and checkbox pages emit `IsRequired="false"` so the Minimal (select nothing) path is runnable. The previous `q-health` default is removed.
+- **Presets are documented, not interactive:** Minimal (form factor only; no checkboxes), Balanced (5 options), Privacy-focused (7 options).
+- **Fail-closed generator validation** now refuses a build unless there are exactly 10 checkboxes on 3 checkbox pages, at most 4 options per page, valid label/description lengths, every mapped id exists and is emit-able, no id belongs to two checkboxes, and no form-factor target is also a checkbox member.
+- Verification: registry validator passes; full bounded self-test suite passes; two consecutive generations are byte-identical (25 files, 0 differing hashes); 39 option-gated actions from 19 mapped tweaks; package staging and SHA256SUMS verified; no NEXTRIX modification applied to any machine.
+
 ## 2026-11-24 - QoL choice surface (v0.9.4)
 
 - **The wizard no longer shows technical tweak names.** The 12 checkboxes are quality-of-life choices: cleaner Start/notifications; files, Explorer and storage; animations/transparency; healthy Windows/reports; less tracking/ads; fewer background apps; remove apps; network/DNS; Game Mode/recording; graphics smoothness; mouse/keyboard feel; performance/battery.

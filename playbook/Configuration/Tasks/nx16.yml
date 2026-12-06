@@ -1,148 +1,16 @@
 # NEXTRIX category task file. GENERATED FILE, do not edit by hand.
-# Source: registry/NX16.json (Maintenance & Recovery). Playbook version 0.9.4.
-# Every action is option-gated (option name = QoL choice or form factor):
-# unselected choices and the other form factor never run. Advanced/troubleshooting
-# entries are CLI-only and absent.
+# Source: registry/NX16.json (Maintenance & Recovery). Playbook version 0.10.0.
+# No wizard-visible actions in the approved surface; this task is not referenced by main.yml.
 # Routed out of this file: NX16-004 -> Tasks/nxcore.yml (unconditional pre-flight); NX16-013 -> CLI-only rollback (not an install action), NX16-014 -> CLI-only rollback (not an install action), NX16-015 -> CLI-only rollback (not an install action), NX16-016 -> CLI-only rollback (not an install action)
 ---
 title: 'NEXTRIX NX16 - Maintenance & Recovery'
 description: >
   Generated from registry/NX16.json: 12 selectable tweak option(s)
+  No wizard-visible actions in the approved ten-checkbox surface (CLI-only).
   and 1 tweak(s) routed to the mandatory pre-flight
   and 4 CLI-only rollback entries (rollback is never an install action)
-  (option names are QoL choices or the Desktop/Laptop form factor). Function
+  (option names are checkboxes or the Desktop/Laptop form factor). Function
   actions run the journaled NxCore engine; registry actions run the journaled
   Invoke-NxRegistryTweak pipeline (capture -> journal -> apply -> verify), never a raw engine write.
 actions:
-
-  # 'NX16-001 System Restore enablement & configuration'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Enable-NxSystemRestore -JournalPath (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approval 'Selection'
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-health'
-    weight: 2
-
-  # 'NX16-002 Pre-change restore point creation ritual'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Checkpoint-NxSystem -JournalPath (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approval 'Selection'
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-health'
-    weight: 2
-
-  # 'NX16-003 Targeted registry backup'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Export-NxRegistryTargets
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-health'
-    weight: 2
-
-  # 'NX16-005 Service configuration backup'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Export-NxServiceState
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-health'
-    weight: 2
-
-  # 'NX16-006 Scheduled task backup'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Export-NxTaskState
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-health'
-    weight: 2
-
-  # 'NX16-007 DISM health check & repair tooling'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Invoke-NxDismHealth -Mode 'Scan'
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-health'
-    weight: 2
-
-  # 'NX16-008 SFC verification tooling'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Invoke-NxSfcVerify
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-health'
-    weight: 2
-
-  # 'NX16-009 Component store cleanup (on-demand)'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Invoke-NxComponentCleanup
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-health'
-    weight: 2
-
-  # 'NX16-010 Driver inventory & history report'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Get-NxDriverInventory
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-health'
-    weight: 2
-
-  # 'NX16-012 Windows build & UBR verification report'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Get-NxBuildReport
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-health'
-    weight: 2
-
-  # 'NX16-017 Owner support-bundle export'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Export-NxSupportBundle -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal')
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'q-health'
-    weight: 2
+  - !status: {status: 'No wizard-visible actions in the approved surface; not referenced by main.yml.'}

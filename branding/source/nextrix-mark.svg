@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="NEXTRIX geometric N mark">
+  <defs>
+    <linearGradient id="nx-silver" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.30" stop-color="#E6EAF2"/>
+      <stop offset="0.58" stop-color="#AEB9CC"/>
+      <stop offset="1" stop-color="#E6EAF2"/>
+    </linearGradient>
+    <linearGradient id="nx-blue" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3AB0FF"/>
+      <stop offset="0.55" stop-color="#0A84FF"/>
+      <stop offset="1" stop-color="#0066D6"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#080D1A" stroke-width="10" stroke-linejoin="miter" paint-order="stroke fill">
+    <path d="M128 160 L160 128 H176 V384 H128 Z" fill="url(#nx-silver)"/>
+    <path d="M336 128 H384 V352 L352 384 H336 Z" fill="url(#nx-silver)"/>
+    <path d="M176 128 H224 L336 336 V384 H288 L176 176 Z" fill="url(#nx-blue)"/>
+  </g>
+  <path d="M146 184 V328" stroke="#3AB0FF" stroke-width="6" stroke-linecap="square" opacity="0.55"/>
+</svg>
