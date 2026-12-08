@@ -641,7 +641,7 @@ $UiFormFactorOptions = @(
     @{ name = 'ff-laptop';  text = 'Laptop' }
 )
 $UiFormFactorDefault = 'ff-desktop'
-$UiFormFactorDescription = 'Desktop: creates Ultimate Performance plan. Laptop: USB power, lid-close.'
+$UiFormFactorDescription = 'Desktop: activates Ultimate Performance. Laptop: USB power, lid-close.'
 # P0-2: the automatic (force-included) laptop profile carries ONLY the two mutating
 # tweaks below. Diagnostics (modificationType 'none') stay mapped - they are
 # read-only and must remain available to laptop users. Battery/thermal/hybrid-
@@ -979,14 +979,87 @@ if ($null -ne $preflightTweak) {
 } else {
     $warnings.Add("no registry tweak declares $NxPreflightFn - the structural pre-flight invocation was emitted anyway (mission-mandated; wire the engine function in src/nxcore)")
 }
-$pfArgs = Get-NxParameterArguments $NxPreflightFn $preflightParams $inventory $null
+# Declared-target set for pre-flight capture: every registry path, service name
+# and scheduled-task pair that a wizard-included action can touch. Function
+# actions are opaque - their internal targets are not declarable from the
+# registry model, so they are counted and reported, never guessed.
+$pfRegistryPaths = New-Object System.Collections.Generic.List[string]
+$pfServiceNames = New-Object System.Collections.Generic.List[string]
+$pfTasks = New-Object System.Collections.Generic.List[object]
+$pfOpaqueActions = 0
+foreach ($cat in $model.categories) {
+    foreach ($entry in $cat.selectable) {
+        if (-not $entry.wizardInclude) { continue }
+        # Entry-level service targets are the authoritative declaration for service
+        # entries (e.g. NX11 serviceTargets); action-level types are collected too.
+        if (Test-NxProp $entry.tweak 'serviceTargets') {
+            foreach ($svc in @($entry.tweak.serviceTargets)) {
+                $svcText = [string]$svc
+                if ([string]::IsNullOrWhiteSpace($svcText)) { continue }
+                if ($svcText.Contains('<') -or $svcText.ToLowerInvariant().Contains('runtime-selected')) { continue }
+                $pfServiceNames.Add($svcText)
+            }
+        }
+        foreach ($act in @($entry.tweak.apply.actions)) {
+            $at = ''
+            if (Test-NxProp $act 'type') { $at = ([string]$act.type).ToLowerInvariant() }
+            if ($at -eq 'registry' -and (Test-NxProp $act 'path')) {
+                $pfRegistryPaths.Add([string]$act.path)
+            } elseif ($at -eq 'service' -and (Test-NxProp $act 'name')) {
+                $pfServiceNames.Add([string]$act.name)
+            } elseif ($at -eq 'task' -and (Test-NxProp $act 'taskPath') -and (Test-NxProp $act 'taskName')) {
+                $pfTasks.Add([pscustomobject]@{ TaskPath = [string]$act.taskPath; TaskName = [string]$act.taskName })
+            } else {
+                $pfOpaqueActions++
+            }
+        }
+    }
+}
+$pfRegistryPaths = @($pfRegistryPaths | Sort-Object -Unique)
+$pfServiceNames = @($pfServiceNames | Sort-Object -Unique)
+$pfTaskSeen = @{}; $pfTaskList = @()
+foreach ($t in $pfTasks) {
+    $tk = ($t.TaskPath + '|' + $t.TaskName).ToLowerInvariant()
+    if (-not $pfTaskSeen.ContainsKey($tk)) { $pfTaskSeen[$tk] = $true; $pfTaskList += $t }
+}
+$pfTasks = $pfTaskList
+if ($pfRegistryPaths.Count -eq 0 -and $pfServiceNames.Count -eq 0 -and $pfTasks.Count -eq 0) {
+    throw 'PRE-FLIGHT FAIL-CLOSED: no declarable registry/service/task targets in the wizard-included surface - refusing to emit a pre-flight that cannot certify capture completeness'
+}
+
+# Generator-owned target/restore-point arguments override any declared copies.
+$pfDeclared = @{}
+if ($null -ne $preflightParams) {
+    foreach ($p in $preflightParams.PSObject.Properties) { $pfDeclared[[string]$p.Name] = $p.Value }
+}
+foreach ($k in @($pfDeclared.Keys)) {
+    if (@('includerestorepoint', 'registrypaths', 'servicenames', 'tasks') -contains $k.ToLowerInvariant()) { $pfDeclared.Remove($k) }
+}
+$pfDeclared['includeRestorePoint'] = $true
+if ($pfRegistryPaths.Count -gt 0) { $pfDeclared['registryPaths'] = $pfRegistryPaths }
+if ($pfServiceNames.Count -gt 0) { $pfDeclared['serviceNames'] = $pfServiceNames }
+if ($pfTasks.Count -gt 0) {
+    throw "PRE-FLIGHT FAIL-CLOSED: $($pfTasks.Count) scheduled-task target(s) are not representable yet - add a targets JSON renderer (captureTargets schema, Phase C) before emitting -Tasks"
+}
+$pfParams = [pscustomobject]$pfDeclared
+
+$pfArgs = Get-NxParameterArguments $NxPreflightFn $pfParams $inventory $null
 $pfCall = $NxPreflightFn
 if (-not [string]::IsNullOrWhiteSpace($pfArgs)) { $pfCall = "$NxPreflightFn $pfArgs" }
 if (-not $inventory.ContainsKey($NxPreflightFn)) {
     $warnings.Add("$NxPreflightFn not found in src/nxcore at generate time - emitted by name; manifest lists it as expected")
 }
-$model.preflight = @{ tweakId = ($(if ($null -ne $preflightTweak) { [string]$preflightTweak.id } else { $null })); call = $pfCall }
-
+if ($pfCall.Length -gt 4000) {
+    $warnings.Add("pre-flight invocation is $($pfCall.Length) characters; verify the AME command-line limit before release (a targets JSON file is the next step)")
+}
+$model.preflight = @{
+    tweakId = ($(if ($null -ne $preflightTweak) { [string]$preflightTweak.id } else { $null }))
+    call = $pfCall
+    registryCount = $pfRegistryPaths.Count
+    serviceCount = $pfServiceNames.Count
+    taskCount = $pfTasks.Count
+    opaqueActions = $pfOpaqueActions
+}
 # ---- rollback scopes resolution ----
 $rollbackDeclared = @{}
 foreach ($cat in $model.categories) {
@@ -1118,8 +1191,10 @@ function New-NxPlaybookConf($Model) {
     $L.Add('    </Description>')
     $L.Add('    <Details>' + (ConvertTo-NxXmlText ('Windows 11 23H2-26H2 (22631, 26100, 26200, 26300). Requirements: Internet, PluggedIn. Journal at %ProgramData%\NEXTRIX\Journal. Wizard: AME Beta v0.8.4.')) + '</Details>')
     $L.Add('    <ProgressText><![CDATA[')
-    $L.Add('Applying the tweaks you selected. The pre-flight journal, reports, restore point and')
-    $L.Add('backups run first; every change is journaled for rollback.]]>')
+    $L.Add('Applying the tweaks you selected. First the pre-flight: journal, reports and')
+    $L.Add('backups, then System Restore protection (if needed) and a restore point.')
+    $L.Add('Enablement has no automated reverse path; any failure halts the playbook.')
+    $L.Add('Every applied change is journaled for rollback.]]>')
     $L.Add('    </ProgressText>')
     $L.Add("    <Version>$($Model.version)</Version>")
     $L.Add('    <SupportedBuilds>')
@@ -1238,11 +1313,12 @@ function New-NxMainYml($Model) {
     $L.Add('---')
     $L.Add("title: 'NEXTRIX root playbook file'")
     $L.Add('description: >')
-    $L.Add('  Pre-flight capture first (journal, hardware/build reports, restore point, targeted')
-    $L.Add('  backups), then the selected per-category tweaks in wave order. Nothing runs')
+    $L.Add('  Pre-flight capture first (journal, hardware/build reports, targeted backups,')
+    $L.Add('  System Restore protection and restore point), then the selected per-category')
+    $L.Add('  tweaks in wave order. Nothing runs')
     $L.Add('  without an explicitly selected option except the mandatory pre-flight.')
     $L.Add('actions:')
-    $L.Add('  # 1) MANDATORY pre-flight: capture completeness before any mutation.')
+    $L.Add('  # 1) MANDATORY pre-flight: declared-capture gate before any mutation.')
     $pfId = 'structural'
     if ($null -ne $Model.preflight.tweakId) { $pfId = $Model.preflight.tweakId }
     $L.Add("  #    ($pfId -> Tasks/nxcore.yml, errorAction Halt on failure)")
@@ -1279,10 +1355,18 @@ function New-NxPreflightYml($Model) {
     $L.Add('# SPDX-License-Identifier: MIT')
     $L.Add('# NEXTRIX pre-flight task file. GENERATED FILE, do not edit by hand.')
     $L.Add("# Registry source: $pfId.")
+    $L.Add("# Capture targets: $($Model.preflight.registryCount) registry key(s), $($Model.preflight.serviceCount) service(s), $($Model.preflight.taskCount) task(s); $($Model.preflight.opaqueActions) function action(s) are opaque (internal targets are not declared in the registry model).")
     $L.Add('# The capture ritual is MANDATORY (no mutation without verified prior state):')
-    $L.Add('# journal initialization, hardware/build reports, restore point and targeted')
-    $L.Add('# backups. It runs unconditionally BEFORE every category task file and is NOT')
-    $L.Add('# a user option. Failure policy: Halt (capture-completeness gate, ADR-006).')
+    $L.Add('# journal initialization, hardware/build reports, targeted backups, and (when')
+    $L.Add('# -IncludeRestorePoint is passed) System Restore protection enabling first, then a')
+    $L.Add('# restore point. Enabling protection removes DisableSR/DisableConfig if present;')
+    $L.Add('# those policy values are journaled and restorable, but the enablement itself has')
+    $L.Add('# no automated reverse path. If the host refuses protection the checkpoint is not')
+    $L.Add('# attempted, the emitted command throws and the playbook halts (errorAction: Halt).')
+    $L.Add('# Opaque function actions journal their own original state at apply time; the')
+    $L.Add('# declared capture surface is the generated registry/service/task target set.')
+    $L.Add('# It runs unconditionally BEFORE every category task file and is NOT a user option.')
+    $L.Add('# Failure policy: Halt (declared-capture gate, ADR-006).')
     $L.Add('# Bundled NxCore modules (src/nxcore/*.ps1, see ../Executables/nxcore-manifest.json)')
     $L.Add('# must be present in the playbook Executables/ directory at packaging time; the')
     $L.Add('# generator does not copy binaries. Each !powerShell action is a fresh process,')
@@ -1290,14 +1374,17 @@ function New-NxPreflightYml($Model) {
     $L.Add('---')
     $L.Add("title: 'NEXTRIX NxCore pre-flight (mandatory capture ritual)'")
     $L.Add('description: >')
-    $L.Add('  Journal initialization, hardware and build reports, System Restore point and')
-    $L.Add('  targeted backups, executed before any mutation. A failure halts the playbook.')
+    $L.Add('  Journal initialization, hardware and build reports, targeted backups, plus')
+    $L.Add('  System Restore protection enablement (policy values journaled; enablement has')
+    $L.Add('  no automated reverse path) and the restore point when -IncludeRestorePoint is')
+    $L.Add('  passed. A failure halts the playbook.')
     $L.Add('actions:')
     $L.Add("  - !status: {status: 'NxCore pre-flight: journal, reports, backups'}")
     $L.Add('  - !powerShell:')
     $L.Add('    command: |')
     $L.Add("      $NxLoaderLine")
-    $L.Add("      $($Model.preflight.call)")
+    $L.Add("      `$pf = $($Model.preflight.call)")
+    $L.Add("      if (-not `$pf.allComplete) { throw ('NEXTRIX pre-flight capture incomplete - refusing to mutate; failed step(s): ' + ((@(`$pf.steps | Where-Object { `$_.outcome -eq 'Failed' } | ForEach-Object { `$_.name })) -join ', ')) }")
     $L.Add('    exeDir: true')
     $L.Add('    wait: true')
     $L.Add('    runas: currentUserElevated')
