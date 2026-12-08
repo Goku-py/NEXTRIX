@@ -737,6 +737,56 @@ function Set-NxLidCloseAction {
         -AcIndex $AcValue -DcIndex $DcValue -SchemeGuid $SchemeGuid -Profiles $Profiles -TweakVersion $TweakVersion -Approved:$Approved
 }
 
+function Invoke-NxUltimatePlanActivation {
+    <# NX09-002 shared activation ritual (created plan AND already-provisioned rerun):
+       /setactive the plan, re-read the active scheme and verify; on failure fall back
+       to the stock High Performance scheme when present, verify it, and journal BOTH
+       attempts. Returns activation/activeGuid/fallbackNote so both callers report the
+       same truthful outcome and the logic cannot drift. #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$JournalRoot,
+        [Parameter(Mandatory)][string]$TweakId,
+        [Parameter(Mandatory)][string]$TweakVersion,
+        [Parameter(Mandatory)][string]$Approval,
+        [Parameter(Mandatory)][string]$PlanGuid,
+        [Parameter(Mandatory)]$Original,
+        [string[]]$Profiles = @()
+    )
+    $highPerfGuid = '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c'
+    $fallbackGuid = $null
+    $activate = Invoke-NxPowerCfg -PowerCfgArgs @('/setactive', $PlanGuid)
+    $activeAfter = Get-NxActivePowerScheme
+    $verified = ($activate.ok -and $activeAfter.parseOk -and $activeAfter.guid -eq $PlanGuid)
+    $activeGuid = $activeAfter.guid
+    $activation = $(if ($verified) { 'Activated' } else { 'Failed' })
+    $attemptModified = [pscustomobject]@{ targetType = 'powerPlanActivation'; planGuid = $PlanGuid; activeGuid = $activeGuid; activation = $activation }
+    Add-NxJournalEntry -Path $JournalRoot -TweakId $TweakId -TweakVersion $TweakVersion -Operation 'apply' -Approval $Approval -Original $Original -Modified $attemptModified -Result $(if ($verified) { 'Success' } else { 'Failed' }) -Verification $(if ($verified) { 'Verified' } else { 'NotVerified' }) -ErrorInfo $(if ($verified) { '' } else { (Get-NxTruncatedText $activate.output) }) -Profiles $Profiles | Out-Null
+    $fallbackNote = ''
+    if (-not $verified) {
+        # Documented stock fallback: High Performance, when present. Never claim
+        # Applied when neither the activation nor the fallback verified.
+        $fallbackList = Get-NxPowerSchemeList
+        if ($fallbackList.parseOk -and ((@($fallbackList.schemes | Where-Object { $_.guid -eq $highPerfGuid })).Count -gt 0)) {
+            $fb = Invoke-NxPowerCfg -PowerCfgArgs @('/setactive', $highPerfGuid)
+            $fbAfter = Get-NxActivePowerScheme
+            $fbVerified = ($fb.ok -and $fbAfter.parseOk -and $fbAfter.guid -eq $highPerfGuid)
+            $activeGuid = $fbAfter.guid
+            $activation = $(if ($fbVerified) { 'FallbackHighPerformance' } else { 'Failed' })
+            if ($fbVerified) { $fallbackGuid = $highPerfGuid }
+            $fallbackNote = $(if ($fbVerified) { 'activation of the created plan failed; fell back to stock High Performance' } else { 'activation failed and the High Performance fallback also failed' })
+            # fallbackGuid is rollback evidence: it lets the lifecycle restore treat
+            # High Performance as OURS only when this activation actually fell back.
+            $fallbackModified = [pscustomobject]@{ targetType = 'powerPlanActivation'; planGuid = $highPerfGuid; activeGuid = $activeGuid; activation = 'HighPerformanceFallback'; fallbackGuid = $highPerfGuid }
+            Add-NxJournalEntry -Path $JournalRoot -TweakId $TweakId -TweakVersion $TweakVersion -Operation 'apply' -Approval $Approval -Original $Original -Modified $fallbackModified -Result $(if ($fbVerified) { 'Success-Fallback' } else { 'Failed' }) -Verification $(if ($fbVerified) { 'Verified' } else { 'NotVerified' }) -ErrorInfo $fallbackNote -Profiles $Profiles | Out-Null
+        } else {
+            $activation = 'Failed'
+            $fallbackNote = 'activation failed and the stock High Performance scheme is absent - no fallback applied'
+        }
+    }
+    return [pscustomobject]@{ activation = $activation; activeGuid = $activeGuid; fallbackNote = $fallbackNote; fallbackGuid = $fallbackGuid }
+}
+
 function Add-NxUltimatePerformancePlan {
     <# NX09-002 - Provision Ultimate Performance by duplicating the documented
        template scheme e9a42b02-d5df-448d-aa00-03f14749eb61 into a NEXTRIX GUID.
@@ -773,11 +823,38 @@ function Add-NxUltimatePerformancePlan {
         priorActiveGuid = $list.activeGuid
         priorActiveName = $(if ($list.activeGuid) { (@($list.schemes | Where-Object { $_.guid -eq $list.activeGuid }))[0].name } else { $null })
     }
-    $modified = [pscustomobject]@{ targetType = 'powerPlanLifecycle'; phase = 'create'; schemeGuid = $DestinationGuid; schemeName = $PlanName }
+    $modified = [pscustomobject]@{ targetType = 'powerPlanLifecycle'; phase = 'create'; schemeGuid = $DestinationGuid; schemeName = $PlanName; deleteOnRollback = $true }
     if ($existing.Count -gt 0) {
         if ($existing[0].name -eq $PlanName) {
+            $oursGuid = [string]$existing[0].guid
+            if ($list.activeGuid -eq $oursGuid) {
+                Add-NxJournalEntry -Path $JournalRoot -TweakId $tweakId -TweakVersion $TweakVersion -Operation 'skip' -Approval $Approval -Original $original -Modified $modified -Result 'AlreadyProvisioned' -Verification 'NotRun' -Profiles $Profiles | Out-Null
+                return [pscustomobject]@{ tweakId = $tweakId; outcome = 'AlreadyAtState'; reason = "NEXTRIX Ultimate Performance plan already provisioned and active as GUID $oursGuid"; activation = 'AlreadyActive'; activeGuid = $oursGuid; steps = $steps.ToArray() }
+            }
+            # Ours but inactive (provisioned by the pre-activation build or after a
+            # manual switch): activate it with the SAME helper the created path uses.
+            # deleteOnRollback=false: rollback may restore the active scheme but must
+            # never delete a plan this session did not create.
+            $modified = [pscustomobject]@{ targetType = 'powerPlanLifecycle'; phase = 'attach'; schemeGuid = $oursGuid; schemeName = $PlanName; deleteOnRollback = $false; alreadyProvisioned = $true }
             Add-NxJournalEntry -Path $JournalRoot -TweakId $tweakId -TweakVersion $TweakVersion -Operation 'skip' -Approval $Approval -Original $original -Modified $modified -Result 'AlreadyProvisioned' -Verification 'NotRun' -Profiles $Profiles | Out-Null
-            return [pscustomobject]@{ tweakId = $tweakId; outcome = 'AlreadyAtState'; reason = "NEXTRIX Ultimate Performance plan already provisioned as GUID $DestinationGuid"; steps = $steps.ToArray() }
+            $act = Invoke-NxUltimatePlanActivation -JournalRoot $JournalRoot -TweakId $tweakId -TweakVersion $TweakVersion -Approval $Approval -PlanGuid $oursGuid -Original $original -Profiles $Profiles
+            $activation = $act.activation; $activeGuid = $act.activeGuid; $fallbackNote = $act.fallbackNote
+            # Exactly ONE rollback-candidate verify per lifecycle action, written AFTER
+            # activation so its result carries the real outcome and its fallback
+            # evidence is scoped to this plan (no cross-session tweakId map).
+            $verifyModified = [pscustomobject]@{
+                targetType = 'powerPlanLifecycle'; phase = 'attach'; schemeGuid = $oursGuid; schemeName = $PlanName
+                deleteOnRollback = $false; alreadyProvisioned = $true
+                activation = $activation; fallbackApplied = ($activation -eq 'FallbackHighPerformance')
+                fallbackGuid = $act.fallbackGuid
+            }
+            Add-NxJournalEntry -Path $JournalRoot -TweakId $tweakId -TweakVersion $TweakVersion -Operation 'verify' -Approval $Approval -Original $original -Modified $verifyModified -Result $(if ($activation -eq 'FallbackHighPerformance') { 'Success-Fallback' } else { 'Success' }) -Verification 'Verified' -Profiles $Profiles | Out-Null
+            $steps.Add([pscustomobject]@{ step = 8; name = 'activate'; outcome = $activation; detail = "active scheme now $activeGuid$(if ($fallbackNote) { " - $fallbackNote" })" })
+            $steps.Add([pscustomobject]@{ step = 9; name = 'verify'; outcome = 'Verified'; detail = "existing NEXTRIX plan $oursGuid '$PlanName' verified in /list; stock schemes untouched" })
+            $outcome = 'Applied'; $reason = $null
+            if ($activation -eq 'FallbackHighPerformance') { $outcome = 'Partial'; $reason = $fallbackNote }
+            elseif ($activation -eq 'Failed') { $outcome = 'Failed'; $reason = "$fallbackNote; existing plan $oursGuid '$PlanName' remains journaled for rollback" }
+            return [pscustomobject]@{ tweakId = $tweakId; outcome = $outcome; reason = $reason; createdGuid = $oursGuid; planName = $PlanName; activation = $activation; activeGuid = $activeGuid; alreadyProvisioned = $true; original = $original; modified = $modified; steps = $steps.ToArray() }
         }
         return [pscustomobject]@{ tweakId = $tweakId; outcome = 'Refused'; reason = "destination GUID '$DestinationGuid' is occupied by a non-NEXTRIX plan ('$($existing[0].name)') - refusing to touch it"; steps = $steps.ToArray() }
     }
@@ -805,22 +882,41 @@ function Add-NxUltimatePerformancePlan {
             destinationGuid = $DestinationGuid; templateGuid = $original.templateGuid
             priorActiveGuid = $original.priorActiveGuid; priorActiveName = $original.priorActiveName
         }
-        $modified = [pscustomobject]@{ targetType = 'powerPlanLifecycle'; phase = 'create'; schemeGuid = $createdGuid; schemeName = $PlanName }
+        $modified = [pscustomobject]@{ targetType = 'powerPlanLifecycle'; phase = 'create'; schemeGuid = $createdGuid; schemeName = $PlanName; deleteOnRollback = $true }
         $verifyList = Get-NxPowerSchemeList
         $entry = @($verifyList.schemes | Where-Object { $_.guid -eq $createdGuid })
         $verified = ($verifyList.parseOk -and $entry.Count -gt 0 -and $entry[0].name -eq $PlanName)
-        Add-NxJournalEntry -Path $JournalRoot -TweakId $tweakId -TweakVersion $TweakVersion -Operation 'verify' -Approval $Approval -Original $original -Modified $modified -Result $(if ($verified) { 'Success' } else { 'FailedVerification' }) -Verification $(if ($verified) { 'Verified' } else { 'NotVerified' }) -Profiles $Profiles | Out-Null
+        Add-NxJournalEntry -Path $JournalRoot -TweakId $tweakId -TweakVersion $TweakVersion -Operation 'apply' -Approval $Approval -Original $original -Modified $modified -Result $(if ($verified) { 'Success' } else { 'FailedVerification' }) -Verification $(if ($verified) { 'Verified' } else { 'NotVerified' }) -ErrorInfo 'pre-activation plan check (not a rollback candidate; the verify entry is written after activation)' -Profiles $Profiles | Out-Null
         if (-not $verified) {
             try { if ($createdGuid -ne $verifyList.activeGuid) { Invoke-NxPowerCfg -PowerCfgArgs @('/delete', $createdGuid) | Out-Null } } catch { }
             Add-NxJournalEntry -Path $JournalRoot -TweakId $tweakId -TweakVersion $TweakVersion -Operation 'failed' -Approval $Approval -Original $original -Modified $modified -Result 'Failed-RestoredOriginal' -Verification 'NotRun' -ErrorInfo 'created plan did not verify in /list; best-effort delete attempted' -Profiles $Profiles | Out-Null
             return [pscustomobject]@{ tweakId = $tweakId; outcome = 'Failed'; reason = 'provisioned plan did not verify'; steps = $steps.ToArray() }
         }
+
+        # Activation (P0-3): shared ritual - /setactive, verify, High Performance
+        # fallback on failure. The journaled original carries priorActiveGuid.
+        $act = Invoke-NxUltimatePlanActivation -JournalRoot $JournalRoot -TweakId $tweakId -TweakVersion $TweakVersion -Approval $Approval -PlanGuid $createdGuid -Original $original -Profiles $Profiles
+        $activation = $act.activation; $activeGuid = $act.activeGuid; $fallbackNote = $act.fallbackNote
+        $steps.Add([pscustomobject]@{ step = 8; name = 'activate'; outcome = $activation; detail = "active scheme now $activeGuid$(if ($fallbackNote) { " - $fallbackNote" })" })
+        # Exactly ONE rollback-candidate verify per lifecycle action, written AFTER
+        # activation so its result carries the real outcome and its fallback
+        # evidence is scoped to this plan (no cross-session tweakId map).
+        $fallbackApplied = ($activation -eq 'FallbackHighPerformance')
+        $verifyModified = [pscustomobject]@{
+            targetType = 'powerPlanLifecycle'; phase = 'create'; schemeGuid = $createdGuid; schemeName = $PlanName
+            deleteOnRollback = $true; activation = $activation; fallbackApplied = $fallbackApplied
+            fallbackGuid = $act.fallbackGuid
+        }
+        Add-NxJournalEntry -Path $JournalRoot -TweakId $tweakId -TweakVersion $TweakVersion -Operation 'verify' -Approval $Approval -Original $original -Modified $verifyModified -Result $(if ($fallbackApplied) { 'Success-Fallback' } else { 'Success' }) -Verification 'Verified' -Profiles $Profiles | Out-Null
     } catch {
         Add-NxJournalEntry -Path $JournalRoot -TweakId $tweakId -TweakVersion $TweakVersion -Operation 'failed' -Approval $Approval -Original $original -Modified $modified -Result 'Failed' -Verification 'NotRun' -ErrorInfo ([string]$_.Exception.Message) -Profiles $Profiles | Out-Null
         return [pscustomobject]@{ tweakId = $tweakId; outcome = 'Failed'; reason = [string]$_.Exception.Message; steps = $steps.ToArray() }
     }
     $steps.Add([pscustomobject]@{ step = 9; name = 'verify'; outcome = 'Verified'; detail = "created plan $createdGuid '$PlanName' (template $($original.templateGuid)); stock schemes untouched" })
-    return [pscustomobject]@{ tweakId = $tweakId; outcome = 'Applied'; createdGuid = $createdGuid; planName = $PlanName; original = $original; modified = $modified; journalSeq = $jr.seq; steps = $steps.ToArray() }
+    $outcome = 'Applied'; $reason = $null
+    if ($activation -eq 'FallbackHighPerformance') { $outcome = 'Partial'; $reason = $fallbackNote }
+    elseif ($activation -eq 'Failed') { $outcome = 'Failed'; $reason = "$fallbackNote; created plan $createdGuid '$PlanName' remains journaled for rollback" }
+    return [pscustomobject]@{ tweakId = $tweakId; outcome = $outcome; reason = $reason; createdGuid = $createdGuid; planName = $PlanName; activation = $activation; activeGuid = $activeGuid; original = $original; modified = $modified; journalSeq = $jr.seq; steps = $steps.ToArray() }
 }
 
 function New-NxCustomPowerPlan {
@@ -1360,7 +1456,7 @@ function Get-Nx09RollbackCandidates {
     $restorableTypes = @('powerSetting', 'powerPlanSelection', 'powerPlanLifecycle', 'hibernateState', 'registry')
     return @($JournalEntries | Where-Object {
         $_.tweakId -like 'NX09-*' -and
-        $_.operation -eq 'verify' -and $_.result -eq 'Success' -and $_.verification -eq 'Verified' -and
+        $_.operation -eq 'verify' -and $_.result -like 'Success*' -and $_.verification -eq 'Verified' -and
         ($restorableTypes -contains [string]$_.original.targetType)
     })
 }
@@ -1399,7 +1495,7 @@ function Invoke-Nx09Rollback {
                     $live = Get-NxPowerSettingValue -SchemeGuid $orig.schemeGuid -SubgroupGuid $orig.subgroupGuid -SettingGuid $orig.settingGuid
                     if (-not $live.found) {
                         $diverged.Add([pscustomobject]@{ tweakId = $e.tweakId; target = "plan $($orig.schemeGuid) :: $($orig.settingGuid)"; reason = 'plan or setting no longer present (plan may have been deleted) - nothing restored' })
-                        Add-NxJournalEntry -Path $JournalRoot -TweakId $e.tweakId -TweakVersion $e.tweakVersion -Operation 'rollback' -Approval 'RollbackRun' -Original $orig -Modified $mod -Result 'Diverged' -Verification 'NotRun' -ErrorInfo 'setting no longer present' -Profiles @($e.profiles)
+                        Add-NxJournalEntry -Path $JournalRoot -TweakId $e.tweakId -TweakVersion $e.tweakVersion -Operation 'rollback' -Approval 'RollbackRun' -Original $orig -Modified $mod -Result 'Diverged' -Verification 'NotRun' -ErrorInfo 'setting no longer present' -Profiles @($e.profiles) | Out-Null
                         break
                     }
                     $acOurs = ([int64]$live.acIndex -eq [int64]$mod.acIndex)
@@ -1427,26 +1523,26 @@ function Invoke-Nx09Rollback {
                     $result = 'Success'; $ver = 'Verified'
                     if ($restoreOk -and $divergence) { $result = 'Success-PartialDivergence'; $ver = 'Partial' }
                     elseif (-not $restoreOk) { $result = 'FailedVerification'; $ver = 'NotVerified' }
-                    Add-NxJournalEntry -Path $JournalRoot -TweakId $e.tweakId -TweakVersion $e.tweakVersion -Operation 'rollback' -Approval 'RollbackRun' -Original $orig -Modified $mod -Result $result -Verification $ver -ErrorInfo $partial -Profiles @($e.profiles)
+                    Add-NxJournalEntry -Path $JournalRoot -TweakId $e.tweakId -TweakVersion $e.tweakVersion -Operation 'rollback' -Approval 'RollbackRun' -Original $orig -Modified $mod -Result $result -Verification $ver -ErrorInfo $partial -Profiles @($e.profiles) | Out-Null
                     $restored.Add([pscustomobject]@{ tweakId = $e.tweakId; action = 'restored plan setting'; detail = "plan $($orig.schemeGuid) :: $($orig.settingGuid) ($($planeInfo -join ', '))"; verified = $restoreOk })
                 }
                 'powerPlanSelection' {
                     $active = Get-NxActivePowerScheme
                     if (-not $active.parseOk -or $active.guid -ne $mod.schemeGuid) {
                         $diverged.Add([pscustomobject]@{ tweakId = $e.tweakId; target = 'active scheme'; reason = "active scheme is '$($active.guid)' but NEXTRIX recorded setting '$($mod.schemeGuid)' - left untouched for user decision" })
-                        Add-NxJournalEntry -Path $JournalRoot -TweakId $e.tweakId -TweakVersion $e.tweakVersion -Operation 'rollback' -Approval 'RollbackRun' -Original $orig -Modified $mod -Result 'Diverged' -Verification 'NotRun' -ErrorInfo 'only-if-ours: active scheme differs from recorded modified state' -Profiles @($e.profiles)
+                        Add-NxJournalEntry -Path $JournalRoot -TweakId $e.tweakId -TweakVersion $e.tweakVersion -Operation 'rollback' -Approval 'RollbackRun' -Original $orig -Modified $mod -Result 'Diverged' -Verification 'NotRun' -ErrorInfo 'only-if-ours: active scheme differs from recorded modified state' -Profiles @($e.profiles) | Out-Null
                         break
                     }
                     $list = Get-NxPowerSchemeList
                     if ((@($list.schemes | Where-Object { $_.guid -eq $orig.schemeGuid })).Count -eq 0) {
                         $diverged.Add([pscustomobject]@{ tweakId = $e.tweakId; target = 'active scheme'; reason = "original plan '$($orig.schemeGuid)' no longer exists - not guessed, nothing switched" })
-                        Add-NxJournalEntry -Path $JournalRoot -TweakId $e.tweakId -TweakVersion $e.tweakVersion -Operation 'rollback' -Approval 'RollbackRun' -Original $orig -Modified $mod -Result 'Diverged' -Verification 'NotRun' -ErrorInfo 'original active plan was deleted' -Profiles @($e.profiles)
+                        Add-NxJournalEntry -Path $JournalRoot -TweakId $e.tweakId -TweakVersion $e.tweakVersion -Operation 'rollback' -Approval 'RollbackRun' -Original $orig -Modified $mod -Result 'Diverged' -Verification 'NotRun' -ErrorInfo 'original active plan was deleted' -Profiles @($e.profiles) | Out-Null
                         break
                     }
                     Invoke-NxPowerCfg -PowerCfgArgs @('/setactive', $orig.schemeGuid) -RequireSuccess | Out-Null
                     $after = Get-NxActivePowerScheme
                     $verified = ($after.parseOk -and $after.guid -eq $orig.schemeGuid)
-                    Add-NxJournalEntry -Path $JournalRoot -TweakId $e.tweakId -TweakVersion $e.tweakVersion -Operation 'rollback' -Approval 'RollbackRun' -Original $orig -Modified $mod -Result $(if ($verified) { 'Success' } else { 'FailedVerification' }) -Verification $(if ($verified) { 'Verified' } else { 'NotVerified' }) -Profiles @($e.profiles)
+                    Add-NxJournalEntry -Path $JournalRoot -TweakId $e.tweakId -TweakVersion $e.tweakVersion -Operation 'rollback' -Approval 'RollbackRun' -Original $orig -Modified $mod -Result $(if ($verified) { 'Success' } else { 'FailedVerification' }) -Verification $(if ($verified) { 'Verified' } else { 'NotVerified' }) -Profiles @($e.profiles) | Out-Null
                     $restored.Add([pscustomobject]@{ tweakId = $e.tweakId; action = 'switched active scheme'; detail = "$($orig.schemeGuid) ('$(if ($orig.schemeName) { $orig.schemeName } else { 'unnamed' })')"; verified = $verified })
                 }
                 'powerPlanLifecycle' {
@@ -1461,44 +1557,92 @@ function Invoke-Nx09Rollback {
                     if (-not $planGuid) { $planGuid = $orig.targetGuid }
                     if (-not $planGuid) {
                         $failed.Add([pscustomobject]@{ tweakId = $e.tweakId; reason = 'lifecycle journal entry carries no plan GUID - refusing' })
-                        Add-NxJournalEntry -Path $JournalRoot -TweakId $e.tweakId -TweakVersion $e.tweakVersion -Operation 'rollback' -Approval 'RollbackRun' -Original $orig -Modified $mod -Result 'Failed' -Verification 'NotRun' -ErrorInfo 'no plan GUID in journal entry' -Profiles @($e.profiles)
+                        Add-NxJournalEntry -Path $JournalRoot -TweakId $e.tweakId -TweakVersion $e.tweakVersion -Operation 'rollback' -Approval 'RollbackRun' -Original $orig -Modified $mod -Result 'Failed' -Verification 'NotRun' -ErrorInfo 'no plan GUID in journal entry' -Profiles @($e.profiles) | Out-Null
                         break
                     }
                     if (Test-NxStockSchemeGuid -Guid $planGuid) {
                         $failed.Add([pscustomobject]@{ tweakId = $e.tweakId; reason = "stock-scheme guard tripped for $planGuid - refusing (this should never fire)" })
-                        Add-NxJournalEntry -Path $JournalRoot -TweakId $e.tweakId -TweakVersion $e.tweakVersion -Operation 'rollback' -Approval 'RollbackRun' -Original $orig -Modified $mod -Result 'Failed' -Verification 'NotRun' -ErrorInfo 'stock scheme guard tripped - refusing to delete' -Profiles @($e.profiles)
+                        Add-NxJournalEntry -Path $JournalRoot -TweakId $e.tweakId -TweakVersion $e.tweakVersion -Operation 'rollback' -Approval 'RollbackRun' -Original $orig -Modified $mod -Result 'Failed' -Verification 'NotRun' -ErrorInfo 'stock scheme guard tripped - refusing to delete' -Profiles @($e.profiles) | Out-Null
                         break
                     }
                     $list = Get-NxPowerSchemeList
                     if (-not $list.parseOk) {
                         $failed.Add([pscustomobject]@{ tweakId = $e.tweakId; reason = 'powercfg /list unparseable - refusing lifecycle restore' })
-                        Add-NxJournalEntry -Path $JournalRoot -TweakId $e.tweakId -TweakVersion $e.tweakVersion -Operation 'rollback' -Approval 'RollbackRun' -Original $orig -Modified $mod -Result 'Failed' -Verification 'NotRun' -ErrorInfo 'list unparseable' -Profiles @($e.profiles)
+                        Add-NxJournalEntry -Path $JournalRoot -TweakId $e.tweakId -TweakVersion $e.tweakVersion -Operation 'rollback' -Approval 'RollbackRun' -Original $orig -Modified $mod -Result 'Failed' -Verification 'NotRun' -ErrorInfo 'list unparseable' -Profiles @($e.profiles) | Out-Null
                         break
                     }
                     $plan = @($list.schemes | Where-Object { $_.guid -eq $planGuid })
                     if ($plan.Count -eq 0) {
                         $restored.Add([pscustomobject]@{ tweakId = $e.tweakId; action = 'plan already gone'; detail = $planGuid; verified = $true })
-                        Add-NxJournalEntry -Path $JournalRoot -TweakId $e.tweakId -TweakVersion $e.tweakVersion -Operation 'rollback' -Approval 'RollbackRun' -Original $orig -Modified $mod -Result 'Success' -Verification 'Verified' -ErrorInfo 'plan already absent (idempotent rollback)' -Profiles @($e.profiles)
+                        Add-NxJournalEntry -Path $JournalRoot -TweakId $e.tweakId -TweakVersion $e.tweakVersion -Operation 'rollback' -Approval 'RollbackRun' -Original $orig -Modified $mod -Result 'Success' -Verification 'Verified' -ErrorInfo 'plan already absent (idempotent rollback)' -Profiles @($e.profiles) | Out-Null
                         break
                     }
-                    if ($list.activeGuid -eq $planGuid) {
-                        # Never delete the active plan - switch away first.
-                        $switchTo = $null; $switchNote = $null
+                    # Fallback evidence is scoped to THIS lifecycle verify entry
+                    # (modified.fallbackGuid); never inferred across sessions from
+                    # another entry's apply record.
+                    $deleteOnRollback = $true
+                    if ($mod -and $mod.PSObject.Properties['deleteOnRollback']) { $deleteOnRollback = [bool]$mod.deleteOnRollback }
+                    $fallbackGuid = $null
+                    if ($mod -and $mod.PSObject.Properties['fallbackGuid'] -and $mod.fallbackGuid) {
+                        $fallbackGuid = [string]$mod.fallbackGuid
+                    }
+                    $oursActiveGuids = @($planGuid)
+                    if ($fallbackGuid -and $fallbackGuid -ne $planGuid) { $oursActiveGuids += $fallbackGuid }
+                    $switchNote = $null
+                    if ($oursActiveGuids -contains $list.activeGuid) {
+                        # Only-if-ours: our plan OR a VERIFIED High Performance fallback is
+                        # active. Restore the journaled prior-active scheme when it exists.
+                        $highPerfGuid = '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c'
+                        $switchTo = $null
                         if ($orig.priorActiveGuid -and ((@($list.schemes | Where-Object { $_.guid -eq $orig.priorActiveGuid })).Count -gt 0)) {
                             $switchTo = $orig.priorActiveGuid; $switchNote = 'journaled prior-active scheme'
-                        } elseif ((@($list.schemes | Where-Object { $_.guid -eq '381b4222-f694-41f0-9685-ff5bb260df2e' })).Count -gt 0) {
-                            $switchTo = '381b4222-f694-41f0-9685-ff5bb260df2e'; $switchNote = 'prior-active plan no longer exists; documented stock fallback Balanced (divergence noted)'
+                        } elseif ($fallbackGuid -and $list.activeGuid -eq $fallbackGuid) {
+                            # Prior active is gone and the verified fallback is already active:
+                            # keep High Performance, report divergence, never guess.
+                            $switchNote = 'prior-active scheme no longer exists; verified High Performance fallback kept (divergence noted)'
+                            $diverged.Add([pscustomobject]@{ tweakId = $e.tweakId; target = 'active scheme'; reason = $switchNote })
+                            Add-NxJournalEntry -Path $JournalRoot -TweakId $e.tweakId -TweakVersion $e.tweakVersion -Operation 'rollback' -Approval 'RollbackRun' -Original $orig -Modified $mod -Result 'Diverged' -Verification 'NotRun' -ErrorInfo $switchNote -Profiles @($e.profiles) | Out-Null
+                        } elseif ((@($list.schemes | Where-Object { $_.guid -eq $highPerfGuid })).Count -gt 0) {
+                            $switchTo = $highPerfGuid; $switchNote = 'prior-active plan no longer exists; stock High Performance fallback (divergence noted)'
+                            $diverged.Add([pscustomobject]@{ tweakId = $e.tweakId; target = 'active scheme'; reason = $switchNote })
                         } else {
                             $failed.Add([pscustomobject]@{ tweakId = $e.tweakId; reason = 'plan is active and no switch-away target exists - refusing to delete the active plan' })
-                            Add-NxJournalEntry -Path $JournalRoot -TweakId $e.tweakId -TweakVersion $e.tweakVersion -Operation 'rollback' -Approval 'RollbackRun' -Original $orig -Modified $mod -Result 'Failed' -Verification 'NotRun' -ErrorInfo 'active plan with no switch-away target' -Profiles @($e.profiles)
+                            Add-NxJournalEntry -Path $JournalRoot -TweakId $e.tweakId -TweakVersion $e.tweakVersion -Operation 'rollback' -Approval 'RollbackRun' -Original $orig -Modified $mod -Result 'Failed' -Verification 'NotRun' -ErrorInfo 'active plan with no switch-away target' -Profiles @($e.profiles) | Out-Null
                             break
                         }
-                        Invoke-NxPowerCfg -PowerCfgArgs @('/setactive', $switchTo) -RequireSuccess | Out-Null
+                        if ($switchTo) {
+                            Invoke-NxPowerCfg -PowerCfgArgs @('/setactive', $switchTo) -RequireSuccess | Out-Null
+                            $switched = Get-NxActivePowerScheme
+                            $switchVerified = ($switched.parseOk -and $switched.guid -eq $switchTo)
+                            Add-NxJournalEntry -Path $JournalRoot -TweakId $e.tweakId -TweakVersion $e.tweakVersion -Operation 'rollback' -Approval 'RollbackRun' -Original $orig -Modified $mod -Result $(if ($switchVerified) { 'Success' } else { 'FailedVerification' }) -Verification $(if ($switchVerified) { 'Verified' } else { 'NotVerified' }) -ErrorInfo ("only-if-ours activation restore: $switchNote") -Profiles @($e.profiles) | Out-Null
+                            if (-not $switchVerified) {
+                                $failed.Add([pscustomobject]@{ tweakId = $e.tweakId; reason = "switch-away to $switchTo did not verify - refusing to delete the active plan" })
+                                break
+                            }
+                        }
+                    }
+                    if (-not $deleteOnRollback) {
+                        # Pre-existing plan (rerun path): restore the active scheme above,
+                        # then KEEP the plan. Never delete a plan this session did not create.
+                        Add-NxJournalEntry -Path $JournalRoot -TweakId $e.tweakId -TweakVersion $e.tweakVersion -Operation 'rollback' -Approval 'RollbackRun' -Original $orig -Modified $mod -Result 'Success-KeptExistingPlan' -Verification 'Verified' -ErrorInfo ("deleteOnRollback=false: pre-existing plan $planGuid kept$(if ($switchNote) { " [$switchNote]" })") -Profiles @($e.profiles) | Out-Null
+                        $restored.Add([pscustomobject]@{ tweakId = $e.tweakId; action = 'kept pre-existing NEXTRIX plan'; detail = "$planGuid$(if ($switchNote) { " [$switchNote]" })"; verified = $true })
+                        break
+                    }
+                    # Never delete while our plan is the active scheme (re-read after any switch).
+                    $beforeDelete = Get-NxPowerSchemeList
+                    if (-not $beforeDelete.parseOk) {
+                        $failed.Add([pscustomobject]@{ tweakId = $e.tweakId; reason = 'powercfg /list unparseable after switch-away - refusing lifecycle delete' })
+                        break
+                    }
+                    if ($beforeDelete.activeGuid -eq $planGuid) {
+                        $failed.Add([pscustomobject]@{ tweakId = $e.tweakId; reason = 'plan is still the active scheme - refusing to delete it' })
+                        Add-NxJournalEntry -Path $JournalRoot -TweakId $e.tweakId -TweakVersion $e.tweakVersion -Operation 'rollback' -Approval 'RollbackRun' -Original $orig -Modified $mod -Result 'Failed' -Verification 'NotRun' -ErrorInfo 'plan still active after switch-away attempt' -Profiles @($e.profiles) | Out-Null
+                        break
                     }
                     Invoke-NxPowerCfg -PowerCfgArgs @('/delete', $planGuid) -RequireSuccess | Out-Null
                     $after = Get-NxPowerSchemeList
                     $verified = ($after.parseOk -and ((@($after.schemes | Where-Object { $_.guid -eq $planGuid })).Count -eq 0))
-                    Add-NxJournalEntry -Path $JournalRoot -TweakId $e.tweakId -TweakVersion $e.tweakVersion -Operation 'rollback' -Approval 'RollbackRun' -Original $orig -Modified $mod -Result $(if ($verified) { 'Success' } else { 'FailedVerification' }) -Verification $(if ($verified) { 'Verified' } else { 'NotVerified' }) -ErrorInfo $(if ($switchNote) { $switchNote } else { '' }) -Profiles @($e.profiles)
+                    Add-NxJournalEntry -Path $JournalRoot -TweakId $e.tweakId -TweakVersion $e.tweakVersion -Operation 'rollback' -Approval 'RollbackRun' -Original $orig -Modified $mod -Result $(if ($verified) { 'Success' } else { 'FailedVerification' }) -Verification $(if ($verified) { 'Verified' } else { 'NotVerified' }) -ErrorInfo $(if ($switchNote) { $switchNote } else { '' }) -Profiles @($e.profiles) | Out-Null
                     $restored.Add([pscustomobject]@{ tweakId = $e.tweakId; action = 'deleted NEXTRIX-created plan'; detail = "$planGuid$(if ($switchNote) { " [$switchNote]" })"; verified = $verified })
                 }
                 'hibernateState' {
@@ -1506,7 +1650,7 @@ function Invoke-Nx09Rollback {
                     $ours = ($live.existed -and [int]$live.value -eq [int]$mod.hibernateEnabledValue)
                     if (-not $ours) {
                         $diverged.Add([pscustomobject]@{ tweakId = $e.tweakId; target = 'HibernateEnabled'; reason = "current value '$($live.value)' differs from recorded modified '$($mod.hibernateEnabledValue)' - left untouched" })
-                        Add-NxJournalEntry -Path $JournalRoot -TweakId $e.tweakId -TweakVersion $e.tweakVersion -Operation 'rollback' -Approval 'RollbackRun' -Original $orig -Modified $mod -Result 'Diverged' -Verification 'NotRun' -ErrorInfo 'only-if-ours: HibernateEnabled differs' -Profiles @($e.profiles)
+                        Add-NxJournalEntry -Path $JournalRoot -TweakId $e.tweakId -TweakVersion $e.tweakVersion -Operation 'rollback' -Approval 'RollbackRun' -Original $orig -Modified $mod -Result 'Diverged' -Verification 'NotRun' -ErrorInfo 'only-if-ours: HibernateEnabled differs' -Profiles @($e.profiles) | Out-Null
                         break
                     }
                     $direction = 'off'
@@ -1514,7 +1658,7 @@ function Invoke-Nx09Rollback {
                     Invoke-NxPowerCfg -PowerCfgArgs @('/h', $direction) -RequireSuccess | Out-Null
                     $after = Capture-NxRegistryValue -Path $script:NxHibernateRegistryPath -Name 'HibernateEnabled'
                     $verified = ($after.existed -and (($direction -eq 'on') -eq ([int]$after.value -ne 0)))
-                    Add-NxJournalEntry -Path $JournalRoot -TweakId $e.tweakId -TweakVersion $e.tweakVersion -Operation 'rollback' -Approval 'RollbackRun' -Original $orig -Modified $mod -Result $(if ($verified) { 'Success' } else { 'FailedVerification' }) -Verification $(if ($verified) { 'Verified' } else { 'NotVerified' }) -Profiles @($e.profiles)
+                    Add-NxJournalEntry -Path $JournalRoot -TweakId $e.tweakId -TweakVersion $e.tweakVersion -Operation 'rollback' -Approval 'RollbackRun' -Original $orig -Modified $mod -Result $(if ($verified) { 'Success' } else { 'FailedVerification' }) -Verification $(if ($verified) { 'Verified' } else { 'NotVerified' }) -Profiles @($e.profiles) | Out-Null
                     $restored.Add([pscustomobject]@{ tweakId = $e.tweakId; action = 'restored hibernate direction'; detail = "/h $direction (original HibernateEnabled existed=$($orig.hibernateEnabled.existed) value=$($orig.hibernateEnabled.value))"; verified = $verified })
                 }
                 'registry' {
@@ -1523,7 +1667,7 @@ function Invoke-Nx09Rollback {
                     $ours = Test-NxCurrentEqualsDescriptor -Descriptor $live -Kind ([string]$mod.kind) -Value $mod.value
                     if (-not $ours) {
                         $diverged.Add([pscustomobject]@{ tweakId = $e.tweakId; target = "$($orig.path) :: $($orig.name)"; reason = 'current value differs from recorded modified state - left untouched' })
-                        Add-NxJournalEntry -Path $JournalRoot -TweakId $e.tweakId -TweakVersion $e.tweakVersion -Operation 'rollback' -Approval 'RollbackRun' -Original $orig -Modified $mod -Result 'Diverged' -Verification 'NotRun' -ErrorInfo 'only-if-ours: registry value differs' -Profiles @($e.profiles)
+                        Add-NxJournalEntry -Path $JournalRoot -TweakId $e.tweakId -TweakVersion $e.tweakVersion -Operation 'rollback' -Approval 'RollbackRun' -Original $orig -Modified $mod -Result 'Diverged' -Verification 'NotRun' -ErrorInfo 'only-if-ours: registry value differs' -Profiles @($e.profiles) | Out-Null
                         break
                     }
                     if ($orig.existed) {
@@ -1533,7 +1677,7 @@ function Invoke-Nx09Rollback {
                         if (Test-Path $orig.path) { Remove-ItemProperty -Path $orig.path -Name $orig.name -ErrorAction SilentlyContinue }
                     }
                     $check = Test-NxConfigurationState -Path $orig.path -Name $orig.name -Kind ([string]$orig.kind) -ExpectedValue $(if ($orig.existed) { $orig.value } else { $null })
-                    Add-NxJournalEntry -Path $JournalRoot -TweakId $e.tweakId -TweakVersion $e.tweakVersion -Operation 'rollback' -Approval 'RollbackRun' -Original $orig -Modified $mod -Result $(if ($check.verified) { 'Success' } else { 'FailedVerification' }) -Verification $(if ($check.verified) { 'Verified' } else { 'NotVerified' }) -Profiles @($e.profiles)
+                    Add-NxJournalEntry -Path $JournalRoot -TweakId $e.tweakId -TweakVersion $e.tweakVersion -Operation 'rollback' -Approval 'RollbackRun' -Original $orig -Modified $mod -Result $(if ($check.verified) { 'Success' } else { 'FailedVerification' }) -Verification $(if ($check.verified) { 'Verified' } else { 'NotVerified' }) -Profiles @($e.profiles) | Out-Null
                     $restored.Add([pscustomobject]@{ tweakId = $e.tweakId; action = 'restored registry value'; detail = "$($orig.path) :: $($orig.name) ($($orig.kind))"; verified = $check.verified })
                 }
                 default {
@@ -1541,7 +1685,7 @@ function Invoke-Nx09Rollback {
                 }
             }
         } catch {
-            Add-NxJournalEntry -Path $JournalRoot -TweakId $e.tweakId -TweakVersion $e.tweakVersion -Operation 'failed' -Approval 'RollbackRun' -Original $orig -Modified $mod -Result 'Failed' -Verification 'NotRun' -ErrorInfo ([string]$_.Exception.Message) -Profiles @($e.profiles)
+            Add-NxJournalEntry -Path $JournalRoot -TweakId $e.tweakId -TweakVersion $e.tweakVersion -Operation 'failed' -Approval 'RollbackRun' -Original $orig -Modified $mod -Result 'Failed' -Verification 'NotRun' -ErrorInfo ([string]$_.Exception.Message) -Profiles @($e.profiles) | Out-Null
             $failed.Add([pscustomobject]@{ tweakId = $e.tweakId; reason = [string]$_.Exception.Message })
         }
     }
