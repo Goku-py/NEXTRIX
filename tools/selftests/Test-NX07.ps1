@@ -306,6 +306,42 @@ $nx07StrengthSet = @($nx07StrengthParam.Attributes | Where-Object { $_ -is [Syst
 Assert-Nx07 'value contract: NX07-015 engine accepts DriverDefault' ($nx07StrengthSet -contains 'DriverDefault') ($nx07StrengthSet -join ',')
 
 # ---------------------------------------------------------------------------
+# Registry conformance for the IDs this suite exercises (bounded: existence,
+# declared function, read-only label and claim wording; the full validator owns
+# the global duplicate/target/dependency checks).
+# ---------------------------------------------------------------------------
+$nx07Exercised = @{
+    'NX07-003' = 'Set-Nx07EnergyEfficientEthernet'
+    'NX07-012' = 'Set-Nx07WifiRoamingAggressiveness'
+    'NX07-015' = 'Set-Nx07WifiTransmitPower'
+    'NX07-016' = 'Set-Nx07DnsConfiguration'
+    'NX07-018' = 'Set-Nx07InterfaceMtu'
+    'NX07-019' = 'Get-Nx07NetworkDiagnosticReport'
+    'NX07-020' = 'Clear-Nx07DnsCache'
+    'NX07-021' = 'Invoke-Nx07NetworkStackReset'
+    'NX07-022' = 'Set-Nx07GameQosProfile'
+}
+$nx07Conformance = New-Object System.Collections.Generic.List[string]
+foreach ($id in $nx07Exercised.Keys) {
+    $matches = @($nx07Reg.tweaks | Where-Object { $_.id -eq $id })
+    if ($matches.Count -ne 1) { $nx07Conformance.Add("${id}: count=$($matches.Count)"); continue }
+    $declared = @($matches[0].apply.actions | Where-Object { [string]$_.type -eq 'function' } | ForEach-Object { [string]$_.function })
+    if ($declared.Count -ne 1 -or $declared[0] -ne $nx07Exercised[$id]) { $nx07Conformance.Add("${id}: function=$($declared -join ',')") }
+}
+Assert-Nx07 'registry conformance: exercised IDs and declared functions match' ($nx07Conformance.Count -eq 0) ($nx07Conformance -join '; ')
+$nx07_019 = @($nx07Reg.tweaks | Where-Object { $_.id -eq 'NX07-019' })[0]
+Assert-Nx07 'registry conformance: NX07-019 is read-only' ([string]$nx07_019.modificationType -eq 'none' -and [string]$nx07_019.description -match '(?i)read-only')
+$nx07ClaimIssues = New-Object System.Collections.Generic.List[string]
+foreach ($id in $nx07Exercised.Keys) {
+    $t = @($nx07Reg.tweaks | Where-Object { $_.id -eq $id })[0]
+    if ($null -eq $t) { continue }
+    if ([string]$t.description -match '(?i)\boptimization\b' -and [string]$t.description -notmatch '(?i)not an optimization|not a .*optimization') {
+        $nx07ClaimIssues.Add($id)
+    }
+}
+Assert-Nx07 'registry conformance: exercised descriptions make no unqualified optimization claim' ($nx07ClaimIssues.Count -eq 0) ($nx07ClaimIssues -join ',')
+
+# ---------------------------------------------------------------------------
 # Phase C: no literal placeholder parameter may be emitted for a NX07 entry
 # (NX07-022 carried '<full path to the game's .exe>').
 # ---------------------------------------------------------------------------

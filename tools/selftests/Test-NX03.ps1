@@ -253,6 +253,14 @@ try {
     Assert-Nx 'registry: 008 and 010 preset-excluded (catalogue mandate)' (
         ($reg.tweaks | Where-Object { $_.id -eq 'NX03-008' }).presetExcluded -and
         ($reg.tweaks | Where-Object { $_.id -eq 'NX03-010' }).presetExcluded)
+    $p2Noop = @('NX03-002', 'NX03-003', 'NX03-008', 'NX03-009')
+    $p2NoopIssues = New-Object System.Collections.Generic.List[string]
+    foreach ($id in $p2Noop) {
+        $found = @($reg.tweaks | Where-Object { $_.id -eq $id })
+        if ($found.Count -ne 1) { $p2NoopIssues.Add("${id}: missing"); continue }
+        if (-not [bool]$found[0].presetExcluded -or [string]$found[0].description -notmatch '(?i)verification/default assertion; no performance claim') { $p2NoopIssues.Add($id) }
+    }
+    Assert-Nx 'registry: P2 no-op entries are preset-excluded default assertions' ($p2NoopIssues.Count -eq 0) ($p2NoopIssues -join ',')
     Assert-Nx 'registry: 011/012 requiredHardware does NOT gate on gpuVendor' (
         @($reg.tweaks | Where-Object { $_.id -in @('NX03-011', 'NX03-012') } | Where-Object { $_.requiredHardware.PSObject.Properties['gpuVendor'] }).Count -eq 0)
     Assert-Nx 'registry: honest statuses (010/011/012 Defined, rest Implemented/SyntaxValidated)' (

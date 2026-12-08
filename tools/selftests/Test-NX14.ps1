@@ -247,6 +247,16 @@ try {
     Assert-Nx 'every ADVANCED entry requires ExplicitConsent' (@($advanced | Where-Object { $_.approval -ne 'ExplicitConsent' }).Count -eq 0)
     Assert-Nx 'Memory Integrity, Exploit Protection and virtualization are the ADVANCED set' ((@($advanced | ForEach-Object { $_.id }) -join ',') -eq 'NX14-008,NX14-011,NX14-014')
 
+    # P2 hygiene: these entries assert a Windows/security default, not a perf gain.
+    $p2Noop = @('NX14-003', 'NX14-004', 'NX14-008')
+    $p2NoopIssues = New-Object System.Collections.Generic.List[string]
+    foreach ($id in $p2Noop) {
+        $found = @($tweaks | Where-Object { $_.id -eq $id })
+        if ($found.Count -ne 1) { $p2NoopIssues.Add("${id}: missing"); continue }
+        if (-not [bool]$found[0].presetExcluded -or [string]$found[0].description -notmatch '(?i)verification/default assertion; no performance claim') { $p2NoopIssues.Add($id) }
+    }
+    Assert-Nx 'P2 no-op entries are preset-excluded default assertions' ($p2NoopIssues.Count -eq 0) ($p2NoopIssues -join ',')
+
     Assert-Nx 'all apply.actions exist (status Implemented requires actions)' (@($tweaks | Where-Object { @($_.apply.actions).Count -eq 0 }).Count -eq 0)
     Assert-Nx 'every declared function is a NEXTRIX category function or report' (@($tweaks | ForEach-Object { $_.apply.actions } | Where-Object { [string]$_.function -notmatch '^Get-Nx14|^Set-Nx14' }).Count -eq 0)
 

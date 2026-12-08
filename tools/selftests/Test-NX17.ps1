@@ -137,6 +137,25 @@ try {
     $implemented = @($tweaks | Where-Object { $_.status -in @('Implemented','SyntaxValidated') } | ForEach-Object { $_.id })
     Assert-Nx 'only NX17-004 and NX17-011 are Implemented/SyntaxValidated (rest are Defined by design)' ($implemented.Count -eq 2 -and $implemented -contains 'NX17-004' -and $implemented -contains 'NX17-011') ($implemented -join ',')
 
+    # NX17-004 is a read-only report: the registry label must match what the
+    # implemented function actually reports. Derive the status from the function
+    # definition so a code/registry drift fails instead of pinning a stale label.
+    $t174 = @($tweaks | Where-Object { $_.id -eq 'NX17-004' })[0]
+    $clockDef = (Get-Command -Name 'Get-Nx17PlatformClockReport').Definition
+    $codeStatus = ''
+    if ($clockDef -match "status\s*=\s*'([^']+)'") { $codeStatus = $Matches[1] }
+    $clockText = ([string]$t174.description + ' ' + [string]$t174.defaultState + ' ' + [string]$t174.proposedState)
+    Assert-Nx 'NX17-004 status matches the report implementation' ($codeStatus -ne '' -and $t174.status -eq $codeStatus) ("registry=$($t174.status) code=$codeStatus")
+    Assert-Nx 'NX17-004 text matches the read-only report behavior' (
+        [string]$t174.modificationType -eq 'none' -and
+        $clockText -match '(?i)read-only|information only' -and
+        $clockText -match '(?i)no NEXTRIX values written|nothing is changed'
+    ) ("modificationType=$($t174.modificationType) text=$clockText")
+    Assert-Nx 'NX17-004 is read-only with honest rollback labeling' (
+        $t174.rollback.reversible -eq $false -and
+        [string]$t174.rollback.procedure -match 'Read-only; no state change'
+    ) ("reversible=$($t174.rollback.reversible) procedure=$($t174.rollback.procedure)")
+
     $bcdDefined = @($tweaks | Where-Object { $_.id -in @('NX17-002','NX17-003','NX17-005') } | Where-Object { $_.status -eq 'Defined' -and @($_.apply.actions | Where-Object { $_.type -eq 'registry' }).Count -eq 0 -and @($_.documentationSource) -join ' ' -match 'bcdedit' })
     Assert-Nx 'BCD entries are Defined with documented bcdedit sources and no write' (@($bcdDefined).Count -eq 3) (@($bcdDefined | ForEach-Object { $_.id }) -join ',')
 

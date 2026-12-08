@@ -92,6 +92,14 @@ try {
     Assert-Nx 'registry: every NX20 action is a read-only function report' ($allFunctionActions -and $allReadOnly)
     Assert-Nx 'registry: every NX20 apply function resolves in the loaded module' ($unresolved.Count -eq 0) ($unresolved -join ',')
     Assert-Nx 'registry: no NX20 entry declares a registry/service modification target' (@($cat.tweaks | Where-Object { @($_.apply.actions | Where-Object { $_.type -in @('registry','service','task','power','appx') }).Count -gt 0 }).Count -eq 0)
+    $nx20ReadOnly = @(1..11 | ForEach-Object { 'NX20-{0:000}' -f $_ })
+    $nx20ReadOnlyIssues = New-Object System.Collections.Generic.List[string]
+    foreach ($id in $nx20ReadOnly) {
+        $found = @($cat.tweaks | Where-Object { $_.id -eq $id })
+        if ($found.Count -ne 1) { $nx20ReadOnlyIssues.Add("${id}: missing"); continue }
+        if ($found[0].rollback.reversible -ne $false -or [string]$found[0].rollback.procedure -notmatch 'Read-only; no state change') { $nx20ReadOnlyIssues.Add($id) }
+    }
+    Assert-Nx 'registry: NX20-001..011 are read-only with honest rollback labeling' ($nx20ReadOnlyIssues.Count -eq 0) ($nx20ReadOnlyIssues -join ',')
 
     # ------------------------------------------------------------------------
     # A. NX20-001 hardware inventory master report.

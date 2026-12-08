@@ -106,6 +106,16 @@ try {
     }
     Assert-Nx 'risk/evidence match the catalogue rows' ($alignIssues.Count -eq 0) ($alignIssues -join '; ')
 
+    # P2 hygiene: NX08-002 asserts the documented default pointer speed.
+    $t802 = @($tweaks | Where-Object { $_.id -eq 'NX08-002' })[0]
+    Assert-Nx 'NX08-002 is preset-excluded and labelled a default assertion' (
+        [bool]$t802.presetExcluded -and
+        [string]$t802.description -match '(?i)verification/default assertion; no performance claim'
+    ) ("presetExcluded=$($t802.presetExcluded) description=$($t802.description)")
+    Assert-Nx 'NX08-002 evidence is E0' ($t802.evidence -eq 'E0') ("evidence=$($t802.evidence)")
+    $t804 = @($tweaks | Where-Object { $_.id -eq 'NX08-004' })[0]
+    Assert-Nx 'NX08-004 evidence is E1' ($t804.evidence -eq 'E1') ("evidence=$($t804.evidence)")
+
     # Function actions must resolve to the functions this module defines.
     $fnActions = @($tweaks | ForEach-Object { @($_.apply.actions) } | Where-Object { $_.type -eq 'function' })
     $unresolved = @($fnActions | Where-Object { $null -eq (Get-Command -Name ([string]$_.function) -CommandType Function -ErrorAction SilentlyContinue) } | ForEach-Object { $_.function })

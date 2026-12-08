@@ -98,6 +98,10 @@ try {
     $guide = Get-NxGameFsoOverrideGuide -AppPath (Join-Path $tmpRoot 'game.exe')
     Assert-Nx 'NX04-005 guide is the documented UI route, never a write' ($guide.mechanismAvailability -eq 'DocumentedOwnerUiRoute' -and [string]$guide.honestyStatement -match '(?i)does not write')
     Assert-Nx 'NX04-005 guide keeps the documented-problem gate' ([string]$guide.documentedProblemGate -match '(?i)documented FSO-related symptom')
+    Assert-Nx 'NX04-005 is read-only with honest rollback labeling' (
+        $t005.rollback.reversible -eq $false -and
+        [string]$t005.rollback.procedure -match 'Read-only; no state change'
+    ) ("reversible=$($t005.rollback.reversible) procedure=$($t005.rollback.procedure)")
 
     # -----------------------------------------------------------------------
     # 2. NX04-008 is a read-only report and must not be laptop-gated (P1-11)

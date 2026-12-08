@@ -271,6 +271,27 @@ try {
     }
 
     # ------------------------------------------------------------- registry wiring
+    Assert-Nx05Test 'registry: P2 no-op/deprecated labels and exact ID set' {
+        if (-not (Test-Path $regFile)) { return $false }
+        $reg = Get-Content $regFile -Raw -Encoding UTF8 | ConvertFrom-Json
+        $expected = @(1..11 | ForEach-Object { 'NX05-{0:000}' -f $_ })
+        $actual = @($reg.tweaks | ForEach-Object { $_.id })
+        if ($actual.Count -ne $expected.Count) { Write-Output "  count=$($actual.Count)"; return $false }
+        if (@($expected | Where-Object { $actual -notcontains $_ }).Count -ne 0) { Write-Output '  missing/extra ID'; return $false }
+        if (($actual | Sort-Object -Unique).Count -ne $actual.Count) { Write-Output '  duplicate ID'; return $false }
+        $byId = @{}
+        foreach ($t in @($reg.tweaks)) { $byId[$t.id] = $t }
+        foreach ($id in @('NX05-009')) {
+            $t = $byId[$id]
+            if (-not $t.presetExcluded -or [string]$t.description -notmatch '(?i)verification/default assertion; no performance claim') { Write-Output "  $id no-op label"; return $false }
+        }
+        foreach ($id in @('NX05-002', 'NX05-007', 'NX05-008', 'NX05-010')) {
+            $t = $byId[$id]
+            if (-not $t.presetExcluded -or [string]$t.description -notmatch '(?i)NOT RECOMMENDED') { Write-Output "  $id deprecated label"; return $false }
+        }
+        return $true
+    }
+
     Assert-Nx05Test 'registry function actions resolve and parameters exist on their functions' {
         if (-not (Test-Path $regFile)) { return $false }
         $reg = Get-Content $regFile -Raw -Encoding UTF8 | ConvertFrom-Json

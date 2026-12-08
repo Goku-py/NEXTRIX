@@ -49,6 +49,13 @@ $expectedIds = @(1..12 | ForEach-Object { 'NX02-{0:000}' -f $_ })
 $actualIds = @($tweaks | ForEach-Object { $_.id })
 Assert-Nx 'all NX02-001..012 present' ((@($expectedIds | Where-Object { $actualIds -notcontains $_ })).Count -eq 0) (($expectedIds | Where-Object { $actualIds -notcontains $_ }) -join ',')
 
+# P2 hygiene: NX02-001 asserts the Windows default, so it is not an optimization.
+$t201 = @($tweaks | Where-Object { $_.id -eq 'NX02-001' })[0]
+Assert-Nx 'NX02-001 is preset-excluded and labelled a default assertion' (
+    [bool]$t201.presetExcluded -and
+    [string]$t201.description -match '(?i)verification/default assertion; no performance claim'
+) ("presetExcluded=$($t201.presetExcluded) description=$($t201.description)")
+
 $fieldIssues = New-Object System.Collections.Generic.List[string]
 foreach ($t in $tweaks) {
     foreach ($rf in @($schema.requiredFields)) {

@@ -117,6 +117,24 @@ try {
                 $_.evidence -eq 'E1' -and -not (@($_.documentationSource) | Where-Object { $_ -like 'https://learn.microsoft.com/*' -or $_ -like 'https://support.microsoft.com/*' })
             }).Count -eq 0)
 
+    # P2 hygiene: no-op/default entries and deprecated entries carry the labels.
+    $p2Noop = @('NX06-002', 'NX06-003')
+    $p2NoopIssues = New-Object System.Collections.Generic.List[string]
+    foreach ($id in $p2Noop) {
+        $found = @($tweaks | Where-Object { $_.id -eq $id })
+        if ($found.Count -ne 1) { $p2NoopIssues.Add("${id}: missing"); continue }
+        if (-not [bool]$found[0].presetExcluded -or [string]$found[0].description -notmatch '(?i)verification/default assertion; no performance claim') { $p2NoopIssues.Add($id) }
+    }
+    Assert-Nx 'registry: P2 no-op entries are preset-excluded default assertions' ($p2NoopIssues.Count -eq 0) ($p2NoopIssues -join ',')
+    $p2Deprecated = @('NX06-008', 'NX06-009')
+    $p2DepIssues = New-Object System.Collections.Generic.List[string]
+    foreach ($id in $p2Deprecated) {
+        $found = @($tweaks | Where-Object { $_.id -eq $id })
+        if ($found.Count -ne 1) { $p2DepIssues.Add("${id}: missing"); continue }
+        if (-not [bool]$found[0].presetExcluded -or [string]$found[0].description -notmatch '(?i)NOT RECOMMENDED') { $p2DepIssues.Add($id) }
+    }
+    Assert-Nx 'registry: deprecated entries are preset-excluded NOT RECOMMENDED' ($p2DepIssues.Count -eq 0) ($p2DepIssues -join ',')
+
     # ------------------------------------------------------------------------
     # A. fsutil parser on documented sample outputs (pure function).
     # ------------------------------------------------------------------------
