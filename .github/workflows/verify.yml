@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: MIT
+name: verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Registry validation
+        shell: powershell
+        run: ./tools/Test-NxRegistry.ps1
+
+      # Same generator, two output directories: any byte difference fails the job.
+      - name: Deterministic generation
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = '0.0.1'   # arbitrary; only identical output matters here
+          $genA = Join-Path $env:RUNNER_TEMP 'gen-a'
+          $genB = Join-Path $env:RUNNER_TEMP 'gen-b'
+          Remove-Item -LiteralPath $genA, $genB -Recurse -Force -ErrorAction SilentlyContinue
+
+          & ./tools/Invoke-NxBuild.ps1 -Version $version -OutDir $genA
+          if ($LASTEXITCODE -ne 0) { throw "generator run 1 failed (exit $LASTEXITCODE)" }
+          & ./tools/Invoke-NxBuild.ps1 -Version $version -OutDir $genB
+          if ($LASTEXITCODE -ne 0) { throw "generator run 2 failed (exit $LASTEXITCODE)" }
+
+          function Get-TreeHashes([string]$Dir) {
+            Get-ChildItem -LiteralPath $Dir -Recurse -File | ForEach-Object {
+              '{0}  {1}' -f $_.FullName.Substring($Dir.Length + 1).Replace('\', '/'), (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash
+            } | Sort-Object
+          }
+          $left = @(Get-TreeHashes $genA)
+          $right = @(Get-TreeHashes $genB)
+          if ($left.Count -eq 0) { throw 'generator produced no files' }
+          $diff = @(Compare-Object -ReferenceObject $left -DifferenceObject $right -CaseSensitive)
+          if ($diff.Count -gt 0) {
+            $diff | Format-Table -AutoSize | Out-String -Width 200 | Write-Output
+            throw "generator output is not deterministic ($($diff.Count) difference(s))"
+          }
+          Write-Output "generator deterministic: $($left.Count) files compared"
+
+      - name: Self-test suites
+        shell: powershell
+        timeout-minutes: 20
+        run: ./tools/Test-NxAll.ps1 -TimeoutSeconds 120
