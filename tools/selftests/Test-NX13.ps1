@@ -158,7 +158,7 @@ try {
     # -----------------------------------------------------------------------
     $jsonPath = Join-Path $root 'registry\NX13.json'
     $cat = Get-Content $jsonPath -Raw -Encoding UTF8 | ConvertFrom-Json
-    Assert-Nx 'registry file has 14 tweaks' (@($cat.tweaks).Count -eq 14)
+    Assert-Nx 'registry file has 18 tweaks' (@($cat.tweaks).Count -eq 18) ("count=$(@($cat.tweaks).Count)")
     $fnIds = @{}
     foreach ($t in @($cat.tweaks)) {
         foreach ($a in @($t.apply.actions)) {
@@ -185,6 +185,75 @@ try {
     Assert-Nx 'cross-device entry declares the NX12-004 conflict' (@(@($cat.tweaks | Where-Object { $_.id -eq 'NX13-012' })[0].conflicts) -contains 'NX12-004')
     Assert-Nx 'telemetry-task entry documents the NX11-006 boundary/reuse' ([string](@($cat.tweaks | Where-Object { $_.id -eq 'NX13-013' })[0].technicalExplanation) -match 'NX11-006')
     Assert-Nx 'diagnostic-data entry is edition-aware in its description' ([string](@($cat.tweaks | Where-Object { $_.id -eq 'NX13-004' })[0].description) -match '(?i)edition')
+
+    # -----------------------------------------------------------------------
+    # 9. AppPrivacy capability contract (backend Phase B): exactly five entries.
+    #    NX13-005 owns location; NX13-015..018 each own exactly one distinct
+    #    AppPrivacy policy value and force-deny with DWord 2. The policy lives
+    #    under HKLM AppPrivacy, i.e. Device scope for all users / packaged apps.
+    #    "Writes nothing when unselected" is the generator's option gate; the
+    #    generated-output proof lives in Test-NXBuild.ps1.
+    # -----------------------------------------------------------------------
+    $capabilityIds = @('NX13-005', 'NX13-015', 'NX13-016', 'NX13-017', 'NX13-018')
+    $allIds = @($cat.tweaks | ForEach-Object { $_.id })
+    $missingCaps = @($capabilityIds | Where-Object { $allIds -notcontains $_ })
+    Assert-Nx 'capability: all five entries exist' ($missingCaps.Count -eq 0) ($missingCaps -join ',')
+
+    $appPrivacyPath = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy'
+    $capByCapability = @{
+        'NX13-015' = 'camera'
+        'NX13-016' = 'microphone'
+        'NX13-017' = 'contacts'
+        'NX13-018' = 'calendar'
+    }
+    $capabilityTargets = @()
+    foreach ($cid in @('NX13-015', 'NX13-016', 'NX13-017', 'NX13-018')) {
+        $entry = @($cat.tweaks | Where-Object { $_.id -eq $cid })[0]
+        if ($null -eq $entry) { continue }
+        $acts = @($entry.apply.actions)
+        Assert-Nx ("$cid : exactly one action") ($acts.Count -eq 1) ("count=$($acts.Count)")
+        if ($acts.Count -ne 1) { continue }
+        $a = $acts[0]
+        $perms = @($a.parameters.permissions)
+        $mode = [string]$a.parameters.mode
+        Assert-Nx ("$cid : single-capability deny via Set-NxAppPermissionDefaults") ($a.type -eq 'function' -and $a.function -eq 'Set-NxAppPermissionDefaults' -and $mode -eq 'Deny' -and $perms.Count -eq 1) ("type=$($a.type) fn=$($a.function) mode=$mode perms=$($perms -join ',')")
+        Assert-Nx ("$cid : targets exactly '$($capByCapability[$cid])'") ($perms.Count -eq 1 -and $perms[0] -eq $capByCapability[$cid]) ($perms -join ',')
+        $capParams = $a.parameters
+        Assert-Nx ("$cid : journal tweakId = $cid") ([string]$capParams.tweakId -eq $cid) ([string]$capParams.tweakId)
+        $expectVersion = [string]$entry.version
+        Assert-Nx ("$cid : journal tweakVersion = $expectVersion") ([string]$capParams.tweakVersion -eq $expectVersion) ("got=" + [string]$capParams.tweakVersion)
+        Assert-Nx ("$cid : option-gated (not presetExcluded)") (-not [bool]$entry.presetExcluded)
+        Assert-Nx ("$cid : restart = Session") ([string]$entry.restart -eq 'Session') ([string]$entry.restart)
+        Assert-Nx ("$cid : scope documented as machine/all-users/packaged") (([string]$entry.technicalExplanation) -match 'AppPrivacy' -and ([string]$entry.technicalExplanation) -match '(?i)every user|all users|machine scope')
+        if ($perms.Count -eq 1) { $capabilityTargets += [string]$perms[0] }
+    }
+
+    # The engine maps Deny -> AppPrivacy value 2 (write 2 only when selected).
+    $permFnDef = (Get-Command -Name 'Set-NxAppPermissionDefaults').Definition
+    Assert-Nx 'capability: Deny mode maps to AppPrivacy value 2' ($permFnDef -match "\`$Mode -eq 'Deny'\) \{ 2 \}")
+    $permCmd = Get-Command -Name 'Set-NxAppPermissionDefaults'
+    Assert-Nx 'Set-NxAppPermissionDefaults declares -TweakId' ($permCmd.Parameters.ContainsKey('TweakId'))
+    Assert-Nx 'Set-NxAppPermissionDefaults declares -TweakVersion' ($permCmd.Parameters.ContainsKey('TweakVersion'))
+
+    # NX13-005 owns location only and never writes the other four capabilities.
+    $loc = @($cat.tweaks | Where-Object { $_.id -eq 'NX13-005' })[0]
+    $locAct = @($loc.apply.actions)
+    Assert-Nx 'NX13-005: single function action' ($locAct.Count -eq 1 -and $locAct[0].type -eq 'function') ("count=$($locAct.Count)")
+    $locPerms = @($locAct[0].parameters.permissions)
+    Assert-Nx 'NX13-005: targets location only' ($locPerms.Count -eq 1 -and $locPerms[0] -eq 'location') ($locPerms -join ',')
+    $locParams = $locAct[0].parameters
+    Assert-Nx 'NX13-005: journal tweakId = NX13-005' ([string]$locParams.tweakId -eq 'NX13-005') ([string]$locParams.tweakId)
+    Assert-Nx 'NX13-005: journal tweakVersion = 2' ([string]$locParams.tweakVersion -eq [string]$loc.version) ("got=" + [string]$locParams.tweakVersion)
+    Assert-Nx 'NX13-005: no camera/mic/contacts/calendar target' (@($locAct | Where-Object { ([string]$_.name) -match 'Camera|Microphone|Contacts|Calendar' -or (@($_.parameters.permissions) -match 'camera|microphone|contacts|calendar') }).Count -eq 0)
+
+    # The five entries must cover exactly the five capabilities, each once.
+    $allCaps = @($locPerms[0]) + $capabilityTargets
+    $expectedCaps = @('location', 'camera', 'microphone', 'contacts', 'calendar')
+    Assert-Nx 'capability: five entries cover five distinct capabilities' ($allCaps.Count -eq 5 -and (@($allCaps | Select-Object -Unique)).Count -eq 5 -and (($allCaps | Sort-Object) -join ',') -eq (($expectedCaps | Sort-Object) -join ',')) ($allCaps -join ',')
+
+    # Exactly five capability entries: no other tweak writes the AppPrivacy set.
+    $strayPolicy = @($cat.tweaks | Where-Object { $capabilityIds -notcontains $_.id } | ForEach-Object { $_.apply.actions } | Where-Object { $_.type -eq 'registry' -and $_.path -eq $appPrivacyPath -and ([string]$_.name) -match '^LetAppsAccess(Location|Camera|Microphone|Contacts|Calendar)$' })
+    Assert-Nx 'capability: no stray AppPrivacy policy writes' ($strayPolicy.Count -eq 0) (@($strayPolicy | ForEach-Object { $_.name }) -join ',')
 }
 finally {
     if (Test-Path $temp) { Remove-Item -Path $temp -Recurse -Force -ErrorAction SilentlyContinue }

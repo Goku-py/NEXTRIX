@@ -286,6 +286,21 @@ try {
 }
 
 Write-Output ''
+# ---------------------------------------------------------------------------
+# Value contract (Phase B): NX07-012 Medium; NX07-015 driver default.
+# ---------------------------------------------------------------------------
+$nx07Reg = Get-Content (Join-Path $root '..\..\registry\NX07.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+$nx07_012 = @($nx07Reg.tweaks | Where-Object { $_.id -eq 'NX07-012' })[0]
+$nx07_012_aggr = [string](@($nx07_012.apply.actions)[0].parameters.aggressiveness)
+Assert-Nx07 'value contract: NX07-012 aggressiveness = Medium' ($nx07_012_aggr -eq 'Medium') $nx07_012_aggr
+$nx07_015 = @($nx07Reg.tweaks | Where-Object { $_.id -eq 'NX07-015' })[0]
+$nx07_015_p = @($nx07_015.apply.actions)[0].parameters
+$nx07_015_ok = ((-not $nx07_015_p.PSObject.Properties['strength']) -or ([string]$nx07_015_p.strength -eq 'DriverDefault'))
+Assert-Nx07 'value contract: NX07-015 driver default (DriverDefault / omitted)' $nx07_015_ok ("strength=" + [string]$nx07_015_p.strength)
+$nx07StrengthParam = (Get-Command -Name 'Set-Nx07WifiTransmitPower').Parameters['Strength']
+$nx07StrengthSet = @($nx07StrengthParam.Attributes | Where-Object { $_ -is [System.Management.Automation.ValidateSetAttribute] } | ForEach-Object { $_.ValidValues })
+Assert-Nx07 'value contract: NX07-015 engine accepts DriverDefault' ($nx07StrengthSet -contains 'DriverDefault') ($nx07StrengthSet -join ',')
+
 Write-Output ("RESULT: $pass passed, $fail failed")
 if ($fail -gt 0) { exit 1 }
 exit 0

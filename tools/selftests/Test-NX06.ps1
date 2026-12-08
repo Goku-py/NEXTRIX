@@ -55,6 +55,16 @@ $liveBefore = [pscustomobject]@{
 
 try {
     # ------------------------------------------------------------------------
+    # Value contract (Phase B): NX06-012 selects the power-saving AllowD3
+    # direction (forcing D3 can override an OEM allowlist, so this is NOT a
+    # "safer" claim). Pure registry read, placed first so it runs non-admin.
+    # ------------------------------------------------------------------------
+    $nx06Reg = Get-Content (Join-Path $root '..\..\registry\NX06.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    $nx06Test = @($nx06Reg.tweaks | Where-Object { $_.id -eq 'NX06-012' })[0]
+    $nx06Mode = [string](@($nx06Test.apply.actions)[0].parameters.mode)
+    Assert-Nx 'value contract: NX06-012 mode = AllowD3' ($nx06Mode -eq 'AllowD3') $nx06Mode
+
+    # ------------------------------------------------------------------------
     # 0. Module surface: every action function the registry references exists.
     # ------------------------------------------------------------------------
     $surface = @(

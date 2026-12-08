@@ -323,6 +323,16 @@ finally {
     if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
 }
 
+# ---------------------------------------------------------------------------
+# Value contract (Phase B): NX09-004 ASPM 0 on AC / 2 on DC.
+# ---------------------------------------------------------------------------
+$nx09Repo = Join-Path $root '..\..'
+$nx09Reg = Get-Content (Join-Path $nx09Repo 'registry\NX09.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+$nx09_004 = @($nx09Reg.tweaks | Where-Object { $_.id -eq 'NX09-004' })[0]
+$nx09_p = @($nx09_004.apply.actions)[0].parameters
+Assert-Nx 'value contract: NX09-004 AC = 0' ([int]$nx09_p.acValue -eq 0) ([string]$nx09_p.acValue)
+Assert-Nx 'value contract: NX09-004 DC = 2' ([int]$nx09_p.dcValue -eq 2) ([string]$nx09_p.dcValue)
+
 Write-Output ("RESULT: " + $pass + " passed, " + $fail + " failed")
 if ($fail -gt 0) { exit 1 }
 exit 0

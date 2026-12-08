@@ -1,0 +1,294 @@
+# SPDX-License-Identifier: MIT
+#Requires -Version 5.1
+<#
+    Test-NXBuild.ps1 - playbook generator contract self-test (P0-2 / Phase B).
+
+    SAFETY: static analysis only. It copies the generator + engine + registry into
+    a throwaway temp tree, runs the generator into temp -OutDir directories, and
+    inspects the GENERATED output. It never writes to the repository, never runs
+    the generated playbook, and never touches Windows state (no elevation needed).
+
+    Contract asserted (P0-2 correction honoured):
+      1. the MUTATING laptop form-factor set is exactly NX09-005 + NX09-010;
+      2. read-only diagnostics NX09-011 / NX09-015 / NX10-007 stay laptop-available
+         and NX04-008 is left unchanged (not asserted removed);
+      3. each of the six banned ids (NX06-012, NX07-002, NX07-012, NX07-015,
+         NX08-006, NX09-004) fails generation when injected into the map;
+      4. UI page/option/label/description limits hold;
+      5. a missing AppPrivacy capability entry (NX13-015) fails generation.
+
+    Run with Windows PowerShell 5.1 from the repo root:
+      powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\selftests\Test-NXBuild.ps1
+
+    Exit code: 0 = all assertions pass, 1 = at least one failure.
+#>
+[CmdletBinding()]
+param()
+$ErrorActionPreference = 'Stop'
+$repo = Join-Path $PSScriptRoot '..\..'
+$generator = Join-Path $repo 'tools\Invoke-NxBuild.ps1'
+$version = '0.10.2'
+
+$pass = 0; $fail = 0
+function Assert-Nx([string]$Name, [bool]$Condition, [string]$Detail = '') {
+    if ($Condition) { $script:pass++; Write-Output ("PASS: $Name") }
+    else { $script:fail++; Write-Output ("FAIL: $Name $Detail") }
+}
+function Test-NxSetEqual([string[]]$A, [string[]]$B) {
+    return ((($A | Sort-Object) -join ',') -eq (($B | Sort-Object) -join ','))
+}
+
+$tmpRoot = Join-Path ([IO.Path]::GetTempPath()) ('nxbuild-selftest-' + [guid]::NewGuid().ToString('N'))
+New-Item -Path $tmpRoot -ItemType Directory -Force | Out-Null
+
+function Invoke-NxGenerator([string]$GenPath, [string]$RegDir, [string]$OutDir) {
+    $argv = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $GenPath, '-Version', $version, '-OutDir', $OutDir)
+    if (-not [string]::IsNullOrWhiteSpace($RegDir)) { $argv += @('-RegistryDir', $RegDir) }
+    # Native stderr must not become a terminating error under 'Stop'; the
+    # generator reports contract violations on stderr and exits non-zero.
+    $savedEap = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $raw = & powershell.exe @argv 2>&1
+        $code = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $savedEap
+    }
+    return [pscustomobject]@{ exit = $code; text = (($raw | Out-String).Trim()) }
+}
+
+# id -> form-factor option, parsed from the GENERATED task files (not internals).
+function Get-NxFormFactorMap([string]$GenOut) {
+    $map = @{}
+    $taskDir = Join-Path $GenOut 'Configuration\Tasks'
+    if (-not (Test-Path -LiteralPath $taskDir)) { return $map }
+    foreach ($f in @(Get-ChildItem -LiteralPath $taskDir -Filter '*.yml' -File)) {
+        $current = $null
+        foreach ($line in @(Get-Content -LiteralPath $f.FullName -Encoding UTF8)) {
+            if ($line -match "^\s*#\s*'(?<id>NX\d{2}-\d{3})\b") { $current = $Matches['id']; continue }
+            if ($null -ne $current -and $line -match "^\s*option:\s*'(?<opt>ff-(?:laptop|desktop))'") {
+                if (-not $map.ContainsKey($current)) { $map[$current] = $Matches['opt'] }
+                $current = $null
+            }
+        }
+    }
+    return $map
+}
+
+# id -> any option gate (proves an unselected tweak never runs).
+function Get-NxOptionMap([string]$GenOut) {
+    $map = @{}
+    $taskDir = Join-Path $GenOut 'Configuration\Tasks'
+    if (-not (Test-Path -LiteralPath $taskDir)) { return $map }
+    foreach ($f in @(Get-ChildItem -LiteralPath $taskDir -Filter '*.yml' -File)) {
+        $current = $null
+        foreach ($line in @(Get-Content -LiteralPath $f.FullName -Encoding UTF8)) {
+            if ($line -match "^\s*#\s*'(?<id>NX\d{2}-\d{3})\b") { $current = $Matches['id']; continue }
+            if ($null -ne $current -and $line -match "^\s*option:\s*'(?<opt>[^']+)'") {
+                if (-not $map.ContainsKey($current)) { $map[$current] = $Matches['opt'] }
+                $current = $null
+            }
+        }
+    }
+    return $map
+}
+
+$regCache = @{}
+function Get-NxTweak([string]$Id) {
+    $cat = $Id.Substring(0, 4)
+    if (-not $regCache.ContainsKey($cat)) {
+        $regCache[$cat] = Get-Content (Join-Path $repo "registry\$cat.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+    }
+    return @($regCache[$cat].tweaks | Where-Object { $_.id -eq $Id })[0]
+}
+function Test-NxMutating([string]$Id) {
+    $t = Get-NxTweak $Id
+    if ($null -eq $t) { return $false }
+    return ([string]$t.kind -ne 'diagnostic' -and [string]$t.modificationType -ne 'none')
+}
+
+# Inject one ff-laptop entry into a map literal in a temp generator copy. Any
+# existing entry for the id is removed first so the injection never duplicates a
+# key (a duplicate-key parse error would mask a missing banned-id guard).
+function Get-NxInjectedGenerator([string]$Text, [string]$Id) {
+    $pattern = "(?m)^[ \t]*'" + [regex]::Escape($Id) + "'[ \t]*=[ \t]*'ff-(?:laptop|desktop)'[^\r\n]*\r?\n"
+    $t = [regex]::Replace($Text, $pattern, '')
+    $anchor = '(?m)^(\$UiFormFactor\s*=\s*@\{)'
+    if ($t -notmatch $anchor) { return $null }
+    return [regex]::Replace($t, $anchor, "`$1`r`n    '$Id' = 'ff-laptop'")
+}
+
+try {
+    # ------------------------------------------------------------------
+    # 1. Baseline generation into a temp output directory.
+    # ------------------------------------------------------------------
+    $outA = Join-Path $tmpRoot 'gen-real'
+    $genA = Invoke-NxGenerator $generator $null $outA
+    $genALine = ($genA.text -split "`n" | Select-Object -Last 1)
+    Assert-Nx 'baseline generation succeeds' ($genA.exit -eq 0) ("exit=$($genA.exit) :: $genALine")
+    $confPath = Join-Path $outA 'playbook.conf'
+    Assert-Nx 'baseline generated playbook.conf' (Test-Path -LiteralPath $confPath)
+
+    # ------------------------------------------------------------------
+    # 2. UI limits from playbook.conf.
+    # ------------------------------------------------------------------
+    if (Test-Path -LiteralPath $confPath) {
+        $doc = [xml](Get-Content -LiteralPath $confPath -Raw -Encoding UTF8)
+        $pages = @($doc.Playbook.FeaturePages.ChildNodes | Where-Object { $_.NodeType -eq 'Element' })
+        Assert-Nx 'UI: page count <= 8' ($pages.Count -le 8) ("pages=$($pages.Count)")
+        $overOpts = @(); $longLabels = @(); $badDesc = @(); $topLineWide = @()
+        foreach ($p in $pages) {
+            $opts = @($p.Options.ChildNodes | Where-Object { $_.NodeType -eq 'Element' })
+            if ($opts.Count -gt 4) { $overOpts += ("$($p.LocalName):$($opts.Count)") }
+            foreach ($o in $opts) {
+                if (([string]$o.Text).Length -gt 40) { $longLabels += ("$($o.Name)=" + ([string]$o.Text).Length) }
+            }
+            $dlen = ([string]$p.Description).Length
+            if ($dlen -lt 50 -or $dlen -gt 85) { $badDesc += ("$($p.LocalName)=$dlen") }
+            if ($opts.Count -gt 3 -and $null -ne $p.TopLine) { $topLineWide += $p.LocalName }
+        }
+        Assert-Nx 'UI: options per page <= 4' ($overOpts.Count -eq 0) ($overOpts -join ',')
+        Assert-Nx 'UI: option labels <= 40 chars' ($longLabels.Count -eq 0) ($longLabels -join ',')
+        Assert-Nx 'UI: page descriptions 50-85 chars' ($badDesc.Count -eq 0) ($badDesc -join ',')
+        Assert-Nx 'UI: no TopLine on >3-option pages' ($topLineWide.Count -eq 0) ($topLineWide -join ',')
+    } else {
+        Assert-Nx 'UI limits inspectable' $false 'playbook.conf missing'
+    }
+
+    # ------------------------------------------------------------------
+    # 3. Form-factor map parsed from generated output.
+    # ------------------------------------------------------------------
+    $ff = Get-NxFormFactorMap $outA
+    $laptopIds = @($ff.Keys | Where-Object { $ff[$_] -eq 'ff-laptop' })
+    $laptopMutating = @($laptopIds | Where-Object { Test-NxMutating $_ })
+    Assert-Nx 'P0-2: mutating laptop set is exactly NX09-005 + NX09-010' (Test-NxSetEqual $laptopMutating @('NX09-005', 'NX09-010')) ($laptopMutating -join ',')
+    Assert-Nx 'P0-2: NX09-011 diagnostic still available to laptops' ($ff['NX09-011'] -eq 'ff-laptop') ([string]$ff['NX09-011'])
+    Assert-Nx 'P0-2: NX09-015 diagnostic still available to laptops' ($ff['NX09-015'] -eq 'ff-laptop') ([string]$ff['NX09-015'])
+    Assert-Nx 'P0-2: NX10-007 diagnostic still available to laptops' ($ff['NX10-007'] -eq 'ff-laptop') ([string]$ff['NX10-007'])
+    Assert-Nx 'P0-2: NX04-008 left unchanged (still laptop)' ($ff['NX04-008'] -eq 'ff-laptop') ([string]$ff['NX04-008'])
+    $banned = @('NX06-012', 'NX07-002', 'NX07-012', 'NX07-015', 'NX08-006', 'NX09-004')
+    $presentBanned = @($banned | Where-Object { $ff.ContainsKey($_) -and $ff[$_] -eq 'ff-laptop' })
+    Assert-Nx 'P0-2: no banned mutating id in the laptop map' ($presentBanned.Count -eq 0) ($presentBanned -join ',')
+
+    # Capability entries are individually option-gated: unselected = no action.
+    $optMap = Get-NxOptionMap $outA
+    foreach ($cid in @('NX13-005', 'NX13-015', 'NX13-016', 'NX13-017', 'NX13-018')) {
+        Assert-Nx ("capability: $cid option-gated in generated output") ($optMap.ContainsKey($cid) -and -not [string]::IsNullOrWhiteSpace([string]$optMap[$cid])) ([string]$optMap[$cid])
+    }
+
+    # Journal identity in the generated commands: each capability passes its OWN
+    # id/version (a regression here would misfile journal/rollback targets).
+    # Expected versions are derived from the registry entry, so a legitimate
+    # version bump does not fail this suite for the wrong reason.
+    $nx13Path = Join-Path $outA 'Configuration\Tasks\nx13.yml'
+    $nx13Yml = if (Test-Path -LiteralPath $nx13Path) { Get-Content -LiteralPath $nx13Path -Raw -Encoding UTF8 } else { '' }
+    foreach ($cid in @('NX13-005', 'NX13-015', 'NX13-016', 'NX13-017', 'NX13-018')) {
+        $capT = Get-NxTweak $cid
+        $expectVer = if ($null -ne $capT) { [string]$capT.version } else { '<missing>' }
+        $needle = "-TweakId '$cid' -TweakVersion '$expectVer'"
+        Assert-Nx ("generated nx13.yml: $cid journal identity") ($null -ne $capT -and $nx13Yml.Contains($needle)) $needle
+    }
+
+    # ------------------------------------------------------------------
+    # 4. Banned-id injection must fail generation (temp repo copy).
+    # ------------------------------------------------------------------
+    $injRepo = Join-Path $tmpRoot 'injrepo'
+    New-Item -ItemType Directory -Path $injRepo -Force | Out-Null
+    foreach ($sub in 'tools', 'src', 'registry') {
+        Copy-Item -Path (Join-Path $repo $sub) -Destination $injRepo -Recurse -Force
+    }
+    $injIconDir = Join-Path $injRepo 'branding\exports\logo'
+    New-Item -ItemType Directory -Path $injIconDir -Force | Out-Null
+    Copy-Item -LiteralPath (Join-Path $repo 'branding\exports\logo\nextrix-icon-256.png') -Destination $injIconDir -Force
+    $injGen = Join-Path $injRepo 'tools\Invoke-NxBuild.ps1'
+    $injReg = Join-Path $injRepo 'registry'
+    $originalGen = Get-Content -LiteralPath $injGen -Raw -Encoding UTF8
+
+    foreach ($id in $banned) {
+        $patched = Get-NxInjectedGenerator $originalGen $id
+        if ($null -eq $patched) {
+            Assert-Nx ("P0-2: banned map id $id fails generation") $false 'UiFormFactor anchor not found in generator'
+            continue
+        }
+        try {
+            Set-Content -LiteralPath $injGen -Value $patched -Encoding UTF8
+            $r = Invoke-NxGenerator $injGen $injReg (Join-Path $tmpRoot ("inj-$id"))
+            Assert-Nx ("P0-2: banned map id $id fails generation") ($r.exit -ne 0 -and $r.text -match 'must not be force-included') ("exit=$($r.exit)")
+        } finally {
+            Set-Content -LiteralPath $injGen -Value $originalGen -Encoding UTF8
+        }
+    }
+
+    # ------------------------------------------------------------------
+    # 5. A missing AppPrivacy capability entry must fail generation.
+    # ------------------------------------------------------------------
+    $src13 = Get-Content (Join-Path $repo 'registry\NX13.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    $has015 = @($src13.tweaks | Where-Object { $_.id -eq 'NX13-015' }).Count -gt 0
+    if ($has015) {
+        $missReg = Join-Path $tmpRoot 'missreg'
+        New-Item -ItemType Directory -Path $missReg -Force | Out-Null
+        Copy-Item -Path (Join-Path $repo 'registry\*') -Destination $missReg -Recurse -Force
+        $m13Path = Join-Path $missReg 'NX13.json'
+        $m13 = Get-Content $m13Path -Raw -Encoding UTF8 | ConvertFrom-Json
+        $m13.tweaks = @($m13.tweaks | Where-Object { $_.id -ne 'NX13-015' })
+        $m13 | ConvertTo-Json -Depth 40 | Set-Content -LiteralPath $m13Path -Encoding UTF8
+        $r = Invoke-NxGenerator $generator $missReg (Join-Path $tmpRoot 'missout')
+        Assert-Nx 'capability: missing NX13-015 entry fails generation' ($r.exit -ne 0) ("exit=$($r.exit)")
+    } else {
+        Assert-Nx 'capability: missing NX13-015 entry fails generation' $false 'NX13-015 absent from registry (backend pending)'
+    }
+
+    # ------------------------------------------------------------------
+    # 6. A wrong journal tweakId must fail generation (temp registry only).
+    # ------------------------------------------------------------------
+    if ($has015) {
+        $negReg = Join-Path $tmpRoot 'negreg'
+        New-Item -ItemType Directory -Path $negReg -Force | Out-Null
+        Copy-Item -Path (Join-Path $repo 'registry\*') -Destination $negReg -Recurse -Force
+        $negPath = Join-Path $negReg 'NX13.json'
+        $neg = Get-Content $negPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        $negTarget = @($neg.tweaks | Where-Object { $_.id -eq 'NX13-015' })[0]
+        $negAction = @($negTarget.apply.actions)[0]
+        $negAction.parameters.tweakId = 'NX13-016'   # wrong own-id
+        $neg | ConvertTo-Json -Depth 40 | Set-Content -LiteralPath $negPath -Encoding UTF8
+        $r = Invoke-NxGenerator $generator $negReg (Join-Path $tmpRoot 'negout')
+        Assert-Nx 'journal identity: wrong tweakId fails generation' ($r.exit -ne 0 -and $r.text -match 'journal identity|must pass -TweakId') ("exit=$($r.exit)")
+    } else {
+        Assert-Nx 'journal identity: wrong tweakId fails generation' $false 'NX13-015 absent from registry (backend pending)'
+    }
+
+    # ------------------------------------------------------------------
+    # 7. Journal/approval override blocklist must fail generation.
+    #    A registry edit can never smuggle -JournalRoot or -Approval into a
+    #    capability action (temp registry only; repo untouched).
+    # ------------------------------------------------------------------
+    if ($has015) {
+        foreach ($ov in @(
+            @{ key = 'journalRoot'; value = 'C:\evil' },
+            @{ key = 'approval'; value = 'Selection' }
+        )) {
+            $ovReg = Join-Path $tmpRoot ("ovreg-" + $ov.key)
+            New-Item -ItemType Directory -Path $ovReg -Force | Out-Null
+            Copy-Item -Path (Join-Path $repo 'registry\*') -Destination $ovReg -Recurse -Force
+            $ovPath = Join-Path $ovReg 'NX13.json'
+            $ovDoc = Get-Content $ovPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            $ovTarget = @($ovDoc.tweaks | Where-Object { $_.id -eq 'NX13-015' })[0]
+            $ovAction = @($ovTarget.apply.actions)[0]
+            $ovAction.parameters | Add-Member -NotePropertyName $ov.key -NotePropertyValue $ov.value -Force
+            $ovDoc | ConvertTo-Json -Depth 40 | Set-Content -LiteralPath $ovPath -Encoding UTF8
+            $r = Invoke-NxGenerator $generator $ovReg (Join-Path $tmpRoot ("ovout-" + $ov.key))
+            Assert-Nx ("journal identity: $($ov.key) override fails generation") ($r.exit -ne 0 -and $r.text -match 'may not override the journal root|journalRoot') ("exit=$($r.exit)")
+        }
+    } else {
+        Assert-Nx 'journal identity: journalRoot override fails generation' $false 'NX13-015 absent from registry (backend pending)'
+        Assert-Nx 'journal identity: approval override fails generation' $false 'NX13-015 absent from registry (backend pending)'
+    }
+}
+finally {
+    if (Test-Path -LiteralPath $tmpRoot) { Remove-Item -LiteralPath $tmpRoot -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
+Write-Output ''
+Write-Output ("RESULT: $pass passed, $fail failed")
+if ($fail -gt 0) { exit 1 }
+exit 0

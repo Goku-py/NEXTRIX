@@ -283,6 +283,14 @@ finally {
     if (Test-Path -LiteralPath $tmpJournal) { Remove-Item -LiteralPath $tmpJournal -Recurse -Force -ErrorAction SilentlyContinue }
 }
 
+# ---------------------------------------------------------------------------
+# Value contract (Phase B): NX08-006 enables remote wake.
+# ---------------------------------------------------------------------------
+$nx08Reg = Get-Content (Join-Path $repo 'registry\NX08.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+$nx08_006 = @($nx08Reg.tweaks | Where-Object { $_.id -eq 'NX08-006' })[0]
+$nx08_rw = [string](@($nx08_006.apply.actions)[0].parameters.remoteWake)
+Assert-Nx 'value contract: NX08-006 remoteWake = Enabled' ($nx08_rw -eq 'Enabled') $nx08_rw
+
 Write-Output ("RESULT: " + $(if ($script:fail -eq 0) { 'PASSED' } else { 'FAILED' }) + " - $script:pass passed, $script:fail failed")
 if ($script:fail -gt 0) { exit 1 }
 exit 0
