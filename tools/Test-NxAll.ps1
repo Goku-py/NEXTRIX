@@ -18,6 +18,24 @@ $selftestDir = Join-Path $PSScriptRoot 'selftests'
 $journalTest = Join-Path $PSScriptRoot 'Test-NxJournal.ps1'
 $results = New-Object System.Collections.Generic.List[object]
 
+# Suite registry: 20 category suites + the build suite = 21 discovered files,
+# plus the journal suite = 22 bounded runs. A silently dropped suite must fail
+# the release gate, not shrink it.
+$expectedSuites = @(1..20 | ForEach-Object { 'Test-NX{0:00}' -f $_ }) + @('Test-NXBuild')
+$expectedTotal = $expectedSuites.Count + 1   # + the journal suite below
+$suites = @(Get-ChildItem $selftestDir -Filter 'Test-*.ps1' | Sort-Object Name)
+$missingSuites = @($expectedSuites | Where-Object { $suites.BaseName -notcontains $_ })
+$unexpectedSuites = @($suites.BaseName | Where-Object { $expectedSuites -notcontains $_ })
+if ($missingSuites.Count -gt 0 -or $unexpectedSuites.Count -gt 0 -or ($suites.Count + 1) -ne $expectedTotal) {
+    Write-Output ("SUITE REGISTRY FAILED: expected $expectedTotal runs (" + $expectedSuites.Count + " discovered suites + journal); found " + ($suites.Count + 1))
+    if ($missingSuites.Count -gt 0) { Write-Output ('  missing: ' + ($missingSuites -join ', ')) }
+    if ($unexpectedSuites.Count -gt 0) { Write-Output ('  unexpected: ' + ($unexpectedSuites -join ', ')) }
+    if ($missingSuites.Count -eq 0 -and $unexpectedSuites.Count -eq 0) {
+        Write-Output ('  count mismatch: ' + $suites.Count + ' discovered suites (' + ($suites.BaseName -join ', ') + ')')
+    }
+    exit 1
+}
+
 function Invoke-NxBounded([string]$Name, [string]$Path, [int]$Timeout) {
     $outF = Join-Path $env:TEMP ("nx-suite-" + [guid]::NewGuid().ToString('N') + ".out")
     $errF = $outF + '.err'

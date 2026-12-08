@@ -464,10 +464,10 @@ $hazards = @(
     }
     [pscustomobject]@{
         a = 'NX11-009'; b = 'NX05-004'; status = 'CURATED hazard (no declared conflict)'
-        hazard = 'Memory-compression changes require SysMain to be running; NX11-009 can disable SysMain, after which the compression change fails cleanly (service dependency, error 1058) or cannot take effect.'
-        resolution = 'Do not disable SysMain in a preset that changes memory compression. Leave compression at its default when SysMain is disabled, or keep SysMain running when compression is selected.'
+        hazard = 'Memory-compression changes require SysMain to be running; NX11-009 now defaults SysMain to Manual, so applying NX11-009 before NX05-004 can fail with documented error 1058 (or the compression change cannot take effect).'
+        resolution = 'Apply NX05-004 before NX11-009, or keep SysMain Automatic while compression is enabled.'
         evidence = 'NX11-009.sideEffects / NX05-004.sideEffects'
-        token = 'do not pair them with a SysMain disable'
+        token = 'apply NX05-004 before NX11-009 or keep SysMain Automatic while compression is enabled'
         tokenOwner = 'NX11-009'
         field = 'sideEffects'
     }

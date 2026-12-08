@@ -7,7 +7,10 @@
       duplicate IDs / duplicate modification targets, dependency existence and
       cycles, conflict symmetry, build ranges (ADR-003), enum conformance,
       preset-exclusion policy, never-touch services, banned registry targets,
-      no direct ControlSet00x writes.
+      no direct ControlSet00x writes,
+      service-target declarations (entry-level serviceTargets + type: service
+      actions: concrete names only, no duplicates, never-touch enforced from
+      the schema's neverTouchServices data).
 
     Exit codes: 0 = valid (warnings permitted), 1 = validation failed.
 #>
@@ -77,7 +80,7 @@ foreach ($t in $allTweaks) {
     if ($t.rollback -and -not $t.rollback.PSObject.Properties['reversible']) {
         $errors.Add("$($t.id): rollback.reversible missing (schema requires honest reversibility labeling)")
     }
-    if (@('Defined','Implemented','SyntaxValidated','ConfigurationValidated') -contains $t.status -and -not @($t.apply.actions).Count) {
+    if (@('Defined','Implemented','SyntaxValidated','ConfigurationValidated') -contains $t.status -and [string]$t.modificationType -ne 'none' -and -not @($t.apply.actions).Count) {
         $errors.Add("$($t.id): status '$($t.status)' requires non-empty apply.actions")
     }
 }
@@ -97,14 +100,7 @@ foreach ($t in $allTweaks) {
             } else { $targetMap[$key] = $t.id }
         }
         if ($a.type -eq 'service') {
-            $key = "service|$($a.name)".ToLower()
-            if ($targetMap.ContainsKey($key) -and $targetMap[$key] -ne $t.id) {
-                $errors.Add("duplicate service target $key used by $($targetMap[$key]) AND $($t.id)")
-            } else { $targetMap[$key] = $t.id }
-            # ---- never-touch list (hard error) ----
-            if (@($schema.neverTouchServices) -contains $a.name) {
-                $errors.Add("$($t.id): action targets never-touch service '$($a.name)'")
-            }
+            # target naming is checked in section 4b (entry-level superset allowed)
             if ($a.path -match 'ControlSet00[12]') {
                 $errors.Add("$($t.id): direct ControlSet001/002 write forbidden (use CurrentControlSet)")
             }
@@ -128,6 +124,84 @@ foreach ($t in $allTweaks) {
                 $errors.Add("$($t.id): direct ControlSet001/002 write forbidden (use CurrentControlSet)")
             }
         }
+    }
+}
+
+# ---- 4b. service targets: entry-level serviceTargets + service actions -------
+# `serviceTargets` is the authoritative pre-capturable declaration of the
+# services an entry touches (the pre-flight backs these up before any mutation).
+# A `type: service` action must declare its target(s) in that entry-level array;
+# action.name alone is not pre-capturable, and the action's name must be one of
+# the declared targets (the pre-flight captures exactly the declared list).
+# Never-touch safety is enforced from schema data (neverTouchServices), not only
+# from the engine's $script:Nx11NeverTouchServices.
+$serviceOwner = @{}   # lowercase service name -> tweak id (anti-inflation gate)
+$neverTouch = @($schema.neverTouchServices | ForEach-Object { ([string]$_).ToLowerInvariant() })
+foreach ($t in $allTweaks) {
+    $declaredServices = @()
+    # Never-touch is absolute for *service configuration*; a capture-only
+    # declaration may name those services when the entry only reads their state
+    # and reconfigures nothing (never starts, stops, disables or reprofiles them).
+    $reconfiguresServices = ([string]$t.modificationType -eq 'service')
+    foreach ($a in @($t.apply.actions)) { if ($a.type -eq 'service') { $reconfiguresServices = $true } }
+    if ($t.PSObject.Properties['serviceTargets'] -and $null -ne $t.serviceTargets) {
+        if ($t.serviceTargets -is [string]) {
+            $errors.Add("$($t.id): serviceTargets must be an array of service names, not a single string")
+            $declaredServices = @([string]$t.serviceTargets)
+        } else {
+            $declaredServices = @($t.serviceTargets)
+        }
+        $seenService = @{}
+        foreach ($svc in $declaredServices) {
+            $svcName = [string]$svc
+            if ([string]::IsNullOrWhiteSpace($svcName)) {
+                $errors.Add("$($t.id): serviceTargets contains an empty entry"); continue
+            }
+            if ($svcName -match '[<>]' -or $svcName -match '(?i)runtime-selected') {
+                $errors.Add("$($t.id): serviceTargets entry '$svcName' is a placeholder, not a service name - a runtime-selected target cannot be pre-captured; declare concrete services or remove the entry")
+                continue
+            }
+            $svcKey = $svcName.ToLowerInvariant()
+            if ($seenService.ContainsKey($svcKey)) {
+                $errors.Add("$($t.id): duplicate serviceTargets entry '$svcName'"); continue
+            }
+            $seenService[$svcKey] = $true
+            if ($neverTouch -contains $svcKey) {
+                if ($reconfiguresServices) {
+                    $errors.Add("$($t.id): serviceTargets targets never-touch service '$svcName' while reconfiguring services")
+                }
+            }
+            if ($serviceOwner.ContainsKey($svcKey) -and $serviceOwner[$svcKey] -ne $t.id) {
+                $errors.Add("duplicate service target '$svcName' used by $($serviceOwner[$svcKey]) AND $($t.id) (anti-tweak-inflation gate)")
+            } else { $serviceOwner[$svcKey] = $t.id }
+        }
+    }
+    foreach ($a in @($t.apply.actions)) {
+        if ($a.type -ne 'service') { continue }
+        if ($declaredServices.Count -eq 0) {
+            $errors.Add("$($t.id): service action declares no entry-level serviceTargets - add a serviceTargets array; a service action must declare its target(s) there (action.name alone is not a pre-capturable declaration)")
+        }
+        $actionService = ''
+        if ($a.PSObject.Properties['name']) { $actionService = [string]$a.name }
+        if ([string]::IsNullOrWhiteSpace($actionService)) {
+            $errors.Add("$($t.id): service action has no 'name' target - every service action must name its target and that name must also appear in serviceTargets [$(($declaredServices) -join ', ')]")
+            continue
+        }
+        $svcKey = $actionService.ToLowerInvariant()
+        if ($svcKey -match '[<>]' -or $svcKey -match '(?i)runtime-selected') {
+            $errors.Add("$($t.id): service action target '$actionService' is a placeholder, not a service name")
+            continue
+        }
+        $declaredKeys = @($declaredServices | ForEach-Object { ([string]$_).ToLowerInvariant() })
+        if ($declaredKeys -notcontains $svcKey) {
+            $errors.Add("$($t.id): service action targets '$actionService' but serviceTargets declares [$($declaredServices -join ', ')] - the pre-flight would capture the wrong service")
+        }
+        if ($neverTouch -contains $svcKey) {
+            $errors.Add("$($t.id): action targets never-touch service '$actionService'")
+        }
+        if ($serviceOwner.ContainsKey($svcKey) -and $serviceOwner[$svcKey] -ne $t.id) {
+            $errors.Add("duplicate service target '$actionService' used by $($serviceOwner[$svcKey]) AND $($t.id) (anti-tweak-inflation gate)")
+        } else { $serviceOwner[$svcKey] = $t.id }
     }
 }
 

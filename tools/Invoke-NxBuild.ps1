@@ -25,9 +25,14 @@
                                          Invoke-NxPreFlight, errorAction Halt -
                                          capture-completeness gate, ADR-006).
       Configuration/Tasks/<cat>.yml      one per registry NX*.json. Every selectable
-                                         tweak is a wizard checkbox option (option
-                                         name = lowercase tweak id; presetExcluded
-                                         entries default UNCHECKED - mechanical).
+                                         tweak is emitted: wizard-mapped entries as
+                                         option-gated actions, the read-only NX04-008
+                                         diagnostic ungated (runs for both profiles),
+                                         and CLI-only entries as comment blocks that
+                                         never execute. The wizard stays the approved
+                                         14 checkboxes + Desktop/Laptop radio
+                                         (presetExcluded entries default UNCHECKED -
+                                         mechanical).
                                          Function actions -> !powerShell of the
                                          engine function (errorAction Notify);
                                          registry actions -> journaled !powerShell
@@ -89,6 +94,11 @@ $NxPreflightFn      = 'Invoke-NxPreFlight'
 $NxRollbackFn       = 'Invoke-NxRollback'
 $NxGitUrl           = 'https://github.com/Goku-py/NEXTRIX'    # placeholder update channel (ADR-007)
 $NxJournalDirArg    = '(Join-Path $env:ProgramData ''NEXTRIX\Journal'')'
+# Generator-owned report folder for read-only diagnostics whose registry
+# declaration names a user-chosen output folder (NX09-015). The wizard cannot
+# prompt for a path, so the placeholder resolves here instead of being emitted
+# literally. Every other placeholder fails generation (see the emit guard).
+$NxReportDirArg     = '(Join-Path $env:ProgramData ''NEXTRIX\Reports'')'
 # NxCore loader preamble: dot-source every bundled module from the playbook
 # Executables dir (exeDir: true). The foreach STATEMENT form runs in the current
 # scope, so function definitions persist. Verified on Windows PowerShell 5.1.
@@ -159,6 +169,14 @@ function ConvertTo-NxYamlFlowStrings($Items) {
     return ('[' + ($parts -join ', ') + ']')
 }
 
+function Remove-NxTrailingWhitespace([string]$Text) {
+    # No emitted line may end in whitespace (git diff --check gate). Quoted YAML
+    # values keep their content; only formatting spaces at end-of-line go.
+    $lines = [regex]::Split($Text, "\r?\n")
+    for ($i = 0; $i -lt $lines.Count; $i++) { $lines[$i] = $lines[$i].TrimEnd() }
+    return ($lines -join "`r`n")
+}
+
 # ----------------------------------------------------------------------------
 # Engine inventory: AST-parse every runtime module to learn each function's
 # parameter names, switch parameters and journal-root contract.
@@ -224,6 +242,10 @@ function Get-NxCoreInventory($EngineFiles) {
 }
 
 function Format-NxArgument([string]$PsName, $Value) {
+    if ($null -ne $Value -and $Value -isnot [string] -and $Value -isnot [array] -and (Test-NxProp $Value 'NxRaw')) {
+        # generator-owned runtime expression (e.g. a report folder), never quoted
+        return ("-$PsName " + [string]$Value.NxRaw)
+    }
     if ($Value -is [bool]) {
         # colon-attached form is valid for switch AND typed bool parameters
         if ($Value) { return ("-$PsName" + ':$true') }
@@ -243,7 +265,7 @@ function Format-NxArgument([string]$PsName, $Value) {
     return ("-$PsName " + (ConvertTo-NxYq ([string]$Value)))
 }
 
-function Get-NxParameterArguments([string]$FunctionName, $Parameters, $Inventory, [string]$ApprovalModel) {
+function Get-NxParameterArguments([string]$FunctionName, $Parameters, $Inventory, [string]$ApprovalModel, [switch]$DocumentEmptyParams) {
     # Translates a registry action's declared parameters into PowerShell call
     # arguments. Two engine-wide contracts are supplied here, neither of which is
     # a per-tweak parameter:
@@ -253,6 +275,9 @@ function Get-NxParameterArguments([string]$FunctionName, $Parameters, $Inventory
     #      explicit approval event. Mutating engine functions refuse to apply
     #      without -Approved, and the journal records the registry's declared
     #      approval model via -Approval (mirrors Invoke-NxApply semantics).
+    # -DocumentEmptyParams is for CLI documentation only: an empty array/string
+    # value renders as an explicit operator-supplied marker instead of a dangling
+    # flag. It never changes an executable command.
     $known = $Inventory.ContainsKey($FunctionName)
     $fnParams = @{}
     if ($known) { $fnParams = $Inventory[$FunctionName].params }
@@ -270,6 +295,15 @@ function Get-NxParameterArguments([string]$FunctionName, $Parameters, $Inventory
             if ($lower -eq 'approved') { $passesApproved = $true }
             if ($lower -eq 'approval') { $passesApproval = $true }
             $val = $prop.Value
+            # A registry placeholder is documentation, not a value. Output-location
+            # placeholders resolve to the generator-owned report folder (the wizard
+            # cannot prompt for a path); anything else stays literal and fails the
+            # emit guard if the entry would run.
+            if (($val -is [string]) -and (([string]$val -match '^<[^<>]+>$') -or ([string]$val -match '(?i)runtime-selected'))) {
+                if (@('outputfolder', 'outputpath', 'reportfolder', 'destinationpath', 'targetfolder') -contains $lower) {
+                    $val = [pscustomobject]@{ NxRaw = $script:NxReportDirArg }
+                }
+            }
             if (($val -is [bool]) -and $fnParams.ContainsKey($lower) -and $fnParams[$lower].isSwitch) {
                 if ($val) { $outArgs += ("-$psName") }       # bare switch
                 # a switch declared false is simply omitted
@@ -277,6 +311,13 @@ function Get-NxParameterArguments([string]$FunctionName, $Parameters, $Inventory
             }
             if ($known -and -not $fnParams.ContainsKey($lower)) {
                 $script:warnings.Add("${FunctionName}: registry parameter '$rawName' is not declared by the function in src/nxcore (signature drift; concurrent authoring?) - emitted verbatim")
+            }
+            if ($DocumentEmptyParams -and (
+                    ($val -is [array] -and @($val).Count -eq 0) -or
+                    ($val -is [string] -and [string]::IsNullOrEmpty([string]$val)))) {
+                # documentation only: never leave "-Rules" dangling in a CLI block
+                $outArgs += (Format-NxArgument $psName '<operator-supplied>')
+                continue
             }
             $outArgs += (Format-NxArgument $psName $val)
         }
@@ -394,6 +435,8 @@ $enumChecks = @{
     kind = $schema.kinds; modificationType = $schema.modificationTypes
     privileges = $schema.privileges; restart = $schema.restartRequirements; approval = $schema.approvalModels
 }
+# never-touch safety is enforced from schema data (lowercase comparison).
+$neverTouchData = @($schema.neverTouchServices | ForEach-Object { ([string]$_).ToLowerInvariant() })
 
 $categories = @()
 foreach ($f in $regFiles) {
@@ -472,11 +515,44 @@ foreach ($c in $categories) {
                 $errors.Add("${tid}: ADVANCED risk must be presetExcluded or require ExplicitConsent")
             }
         }
-        # status sanity
-        if (@('Defined', 'Implemented', 'SyntaxValidated', 'ConfigurationValidated') -contains $t.status) {
+        # status sanity (report-only entries carry no actions by design)
+        if (@('Defined', 'Implemented', 'SyntaxValidated', 'ConfigurationValidated') -contains $t.status -and [string]$t.modificationType -ne 'none') {
             $actions = @()
             if ((Test-NxProp $t 'apply') -and ($null -ne $t.apply) -and (Test-NxProp $t.apply 'actions')) { $actions = @($t.apply.actions) }
             if ($actions.Count -eq 0) { $errors.Add("${tid}: status '$($t.status)' requires non-empty apply.actions") }
+        }
+
+        # entry-level serviceTargets: the pre-capturable service declaration
+        # (e.g. NX11). Names must be concrete, unique and outside the schema
+        # never-touch list. A placeholder cannot be pre-captured, so the full
+        # validator (Test-NxRegistry.ps1) hard-fails it; the generator reports it
+        # loudly and never adds it to the pre-flight target set.
+        $entryServiceTargets = @()
+        $reconfiguresServices = ([string]$t.modificationType -eq 'service')
+        foreach ($ra in @($t.apply.actions)) { if ((Test-NxProp $ra 'type') -and [string]$ra.type -eq 'service') { $reconfiguresServices = $true } }
+        if ((Test-NxProp $t 'serviceTargets') -and ($null -ne $t.serviceTargets)) {
+            if ($t.serviceTargets -is [string]) {
+                $errors.Add("${tid}: serviceTargets must be an array of service names, not a single string")
+            } else {
+                $seenSvc = @{}
+                foreach ($svc in @($t.serviceTargets)) {
+                    $svcName = [string]$svc
+                    if ([string]::IsNullOrWhiteSpace($svcName)) { $errors.Add("${tid}: serviceTargets contains an empty entry"); continue }
+                    if ($svcName -match '[<>]' -or $svcName -match '(?i)runtime-selected') {
+                        $warnings.Add("${tid}: serviceTargets entry '$svcName' is a placeholder, not a service name - Test-NxRegistry.ps1 rejects it and it is not a pre-flight capture target")
+                        continue
+                    }
+                    $svcKey = $svcName.ToLowerInvariant()
+                    if ($seenSvc.ContainsKey($svcKey)) { $errors.Add("${tid}: duplicate serviceTargets entry '$svcName'"); continue }
+                    $seenSvc[$svcKey] = $true
+                    if ($neverTouchData -contains $svcKey) {
+                        if ($reconfiguresServices) {
+                            $errors.Add("${tid}: serviceTargets targets never-touch service '$svcName' while reconfiguring services")
+                        }
+                    }
+                    $entryServiceTargets += $svcName
+                }
+            }
         }
 
         # per-action checks + translatable shape
@@ -527,17 +603,23 @@ foreach ($c in $categories) {
                 continue
             }
             # service actions must name a service (function-less service actions are
-            # untranslatable: journal-first requires the NxCore engine path).
+            # untranslatable: journal-first requires the NxCore engine path). An
+            # entry-level serviceTargets array satisfies the declaration.
             if ($atype -eq 'service') {
-                if (Test-NxProp $a 'name') {
-                    if (@($schema.neverTouchServices) -contains $a.name) {
-                        $errors.Add("${tid}: action targets never-touch service '$($a.name)'")
+                if ($entryServiceTargets.Count -eq 0) {
+                    $errors.Add("${tid}: service action declares no entry-level serviceTargets - add a serviceTargets array; action.name alone is not a pre-capturable declaration")
+                }
+                $actionService = ''
+                if (Test-NxProp $a 'name') { $actionService = [string]$a.name }
+                if (-not [string]::IsNullOrWhiteSpace($actionService)) {
+                    if ($actionService -match '[<>]' -or $actionService -match '(?i)runtime-selected') {
+                        $errors.Add("${tid}: service action target '$actionService' is a placeholder, not a service name")
+                    } elseif ($neverTouchData -contains $actionService.ToLowerInvariant()) {
+                        $errors.Add("${tid}: action targets never-touch service '$actionService'")
                     }
                     if ((Test-NxProp $a 'path') -and ([string]$a.path -match 'ControlSet00[12]')) {
                         $errors.Add("${tid}: direct ControlSet001/002 write forbidden (use CurrentControlSet)")
                     }
-                } else {
-                    $errors.Add("${tid}: service action without a 'function' or 'name' is untranslatable")
                 }
                 continue
             }
@@ -653,9 +735,12 @@ $UiFormFactor = @{
     'NX09-011' = 'ff-laptop'   # OEM battery conservation report (read-only)
     'NX09-015' = 'ff-laptop'   # battery report (read-only)
     'NX10-007' = 'ff-laptop'   # AC/DC thermal report (read-only)
-    'NX04-008' = 'ff-laptop'   # hybrid graphics report (read-only; un-gating is P1-11)
     'NX09-002' = 'ff-desktop'  # Ultimate Performance provisioning (desktop)
 }
+# P1-11: NX04-008 (hybrid graphics report) is read-only, so it is not a profile
+# choice at all. It is emitted ungated in nx04.yml and runs for every profile.
+# Only modificationType 'none' entries may appear here; the model loop throws.
+$UiAlwaysRun = @('NX04-008')
 
 # ---------------------------------------------------------------------------
 # P0 fail-closed UI guards. Every guard throws, and a thrown script exits
@@ -793,6 +878,7 @@ foreach ($c in $categories) {
     $preflightTweaks = @()
     $rollbackTweaks = @()
     $selectable = @()
+    $documented = @()
 
     foreach ($t in $ordered) {
         $actions = @()
@@ -811,6 +897,14 @@ foreach ($c in $categories) {
         if ($hasPreflight) { $preflightTweaks += $t; continue }
         if ($hasRollback) { $rollbackTweaks += $t; continue }
 
+        # Report-only entries (modificationType 'none' with no apply.actions) are
+        # documentation: they cannot run, so they are never selectable options and
+        # never emit executable actions. They still get a documented block below.
+        if ([string]$t.modificationType -eq 'none' -and $actions.Count -eq 0) {
+            $documented += $t
+            continue
+        }
+
         # selectable: every action becomes an emission item
         $items = @()
         foreach ($a in $actions) {
@@ -820,10 +914,13 @@ foreach ($c in $categories) {
                 $params = $null
                 if (Test-NxProp $a 'parameters') { $params = $a.parameters }
                 $args = Get-NxParameterArguments $fn $params $inventory ([string]$t.approval)
+                $docArgs = Get-NxParameterArguments $fn $params $inventory ([string]$t.approval) -DocumentEmptyParams
                 $call = $fn
                 if (-not [string]::IsNullOrWhiteSpace($args)) { $call = "$fn $args" }
+                $docCall = $fn
+                if (-not [string]::IsNullOrWhiteSpace($docArgs)) { $docCall = "$fn $docArgs" }
                 $items += @{
-                    kind = 'powerShell'; command = $call
+                    kind = 'powerShell'; command = $call; docCommand = $docCall
                     builds = (Get-NxAmeBuildsGate $t.builds)
                 }
                 if (-not $inventory.ContainsKey($fn)) {
@@ -854,7 +951,7 @@ foreach ($c in $categories) {
                 if (-not [string]::IsNullOrWhiteSpace($args)) { $call = "$call $args" }
                 $expectedFunctions['Invoke-NxRegistryTweak'] = $true
                 $items += @{
-                    kind = 'powerShell'; command = $call
+                    kind = 'powerShell'; command = $call; docCommand = $call
                     builds = (Get-NxAmeBuildsGate $t.builds)
                 }
                 if (-not $inventory.ContainsKey('Invoke-NxRegistryTweak')) {
@@ -871,6 +968,7 @@ foreach ($c in $categories) {
             $warnings.Add("$($t.id): option emitted with zero actions (status '$($t.status)' - registry authors must add apply.actions before release)")
         }
         $isMapped = $UiIdToBundle.ContainsKey([string]$t.id)
+        $isAlwaysRun = @($UiAlwaysRun) -contains [string]$t.id
         $groupId = 'not-in-surface'
         if ($isMapped) { $groupId = [string]$UiIdToBundle[[string]$t.id] }
         $wizardInclude = $isMapped
@@ -895,11 +993,40 @@ foreach ($c in $categories) {
             $wizardInclude = $true
             $excludeReason = ''
         }
+        if ($isAlwaysRun) {
+            # Read-only diagnostics run for every profile: no radio, no checkbox,
+            # no option gate. A mutating entry here would apply unconditionally.
+            if ([bool]$t.presetExcluded) { $errors.Add("$($t.id): always-run diagnostic must not be presetExcluded") }
+            if (-not (Test-NxProp $t 'modificationType') -or [string]$t.modificationType -ne 'none') {
+                $errors.Add("$($t.id): always-run entry must be read-only (modificationType 'none'); a mutating tweak may never run for every profile")
+            }
+            $groupId = 'always-run'
+            $bundleOption = ''
+            $wizardInclude = $true
+            $excludeReason = ''
+        }
+        $emitMode = 'cli'
+        if ($isAlwaysRun) { $emitMode = 'always' } elseif ($wizardInclude) { $emitMode = 'option' }
+        # Placeholder fail-closed: an entry that runs at playbook time may only
+        # carry concrete parameters (NX07-022/NX19-005 class placeholders cannot
+        # be prompted for by the wizard). CLI-only entries keep their declaration
+        # as documentation and never execute.
+        if ($emitMode -ne 'cli') {
+            foreach ($it in $items) {
+                $ph = [regex]::Match([string]$it.command, '<[^<>]+>')
+                if ($ph.Success -or ([string]$it.command -match '(?i)runtime-selected')) {
+                    $shown = $ph.Value
+                    if ([string]::IsNullOrWhiteSpace($shown)) { $shown = 'runtime-selected' }
+                    $errors.Add("$($t.id): emitted action contains a literal placeholder parameter ('$shown') - the playbook cannot prompt for runtime values; keep this tweak CLI-only or give the parameter a concrete value")
+                }
+            }
+        }
         $selectable += @{
             tweak = $t
             option = ([string]$t.id).ToLowerInvariant()
             group = $groupId
             groupOption = $bundleOption
+            emitMode = $emitMode
             wizardInclude = $wizardInclude
             wizardExcludeReason = $excludeReason
             checked = (-not [bool]$t.presetExcluded)
@@ -913,6 +1040,7 @@ foreach ($c in $categories) {
         preflightRouted = $preflightTweaks
         rollbackRouted = $rollbackTweaks
         selectable = $selectable
+        documented = $documented
     }
 }
 
@@ -941,10 +1069,17 @@ if ((@($mappedIds | Select-Object -Unique)).Count -ne $mappedIds.Count) {
 }
 foreach ($e in $selectableById.Values) {
     if (-not $e.wizardInclude) { continue }
+    if ([string]$e.emitMode -eq 'always') { continue }   # ungated read-only diagnostic
     $tid = [string]$e.tweak.id
     if (-not $UiIdToBundle.ContainsKey($tid) -and -not $UiFormFactor.ContainsKey($tid)) {
         throw "UI: $tid is wizard-visible but mapped to no checkbox or form factor"
     }
+}
+foreach ($id in $UiAlwaysRun) {
+    $sid = [string]$id
+    if (-not $selectableById.ContainsKey($sid)) { throw "UI: always-run target $sid is missing from the registry" }
+    if ($UiIdToBundle.ContainsKey($sid) -or $UiFormFactor.ContainsKey($sid)) { throw "UI: always-run target $sid must not also be a checkbox or form-factor member" }
+    if ([string]$selectableById[$sid].emitMode -ne 'always') { throw "UI: always-run target $sid is not emit-able" }
 }
 foreach ($id in $UiFormFactor.Keys) {
     $sid = [string]$id
@@ -992,11 +1127,15 @@ foreach ($cat in $model.categories) {
         if (-not $entry.wizardInclude) { continue }
         # Entry-level service targets are the authoritative declaration for service
         # entries (e.g. NX11 serviceTargets); action-level types are collected too.
+        # A placeholder on an emitted entry is a hard error: the pre-flight cannot
+        # back up "a service chosen later" (validation already warns/rejects it).
         if (Test-NxProp $entry.tweak 'serviceTargets') {
             foreach ($svc in @($entry.tweak.serviceTargets)) {
                 $svcText = [string]$svc
                 if ([string]::IsNullOrWhiteSpace($svcText)) { continue }
-                if ($svcText.Contains('<') -or $svcText.ToLowerInvariant().Contains('runtime-selected')) { continue }
+                if ($svcText.Contains('<') -or $svcText.ToLowerInvariant().Contains('runtime-selected')) {
+                    throw "PRE-FLIGHT FAIL-CLOSED: $($entry.tweak.id) declares the placeholder serviceTarget '$svcText' but is emitted by the playbook - a runtime-selected target cannot be captured; declare concrete services or remove the entry from the emitted surface"
+                }
                 $pfServiceNames.Add($svcText)
             }
         }
@@ -1281,6 +1420,7 @@ function New-NxPlaybookConf($Model) {
     $allowedUiOptions = @($includedBundles) + @($UiFormFactorOptions | ForEach-Object { [string]$_.name })
     foreach ($cat in $Model.categories) {
         foreach ($e in @($cat.selectable | Where-Object { $_.wizardInclude })) {
+            if ([string]$e.emitMode -eq 'always') { continue }   # ungated read-only diagnostic
             if ($allowedUiOptions -notcontains [string]$e.groupOption) { throw "UI: $($e.tweak.id) mapped to option '$($e.groupOption)' which is on no page" }
         }
     }
@@ -1329,18 +1469,24 @@ function New-NxMainYml($Model) {
     foreach ($cat in $Model.categories) {
         $wavePos++
         $nSel = @($cat.selectable).Count
+        $nAlways = @($cat.selectable | Where-Object { [string]$_.emitMode -eq 'always' }).Count
         $nEmit = @($cat.selectable | Where-Object { $_.wizardInclude }).Count
+        $nCli = $nSel - $nEmit
+        $nOpt = $nEmit - $nAlways
         $nPf = @($cat.preflightRouted).Count
         $nRb = @($cat.rollbackRouted).Count
+        $nDoc = @($cat.documented).Count
+        $docNote = ''
+        if ($nDoc -gt 0) { $docNote = " $nDoc report-only documented (nothing to run);" }
         $L.Add("  # 2.$wavePos) Category $($cat.name) ($($cat.categoryName)) - wave position $wavePos")
         if ($nEmit -eq 0) {
             # An empty task file is never referenced: YAML `actions:` with no items is
-            # not a valid action list, and this category has no wizard-visible tweak.
-            $L.Add("  #    no wizard-visible actions in the approved surface; task file not referenced ($nPf pre-flight, $nRb CLI-only rollback).")
+            # not a valid action list, and this category has no playbook-visible tweak.
+            $L.Add("  #    no playbook-visible actions; task file not referenced ($nCli CLI-only documented, not executed;$docNote $nPf pre-flight, $nRb CLI-only rollback).")
             $L.Add('')
             continue
         }
-        $L.Add("  #    $nEmit wizard-visible option(s) of $nSel selectable; $nPf routed to the pre-flight, $nRb CLI-only rollback entries (not applied).")
+        $L.Add("  #    $nOpt wizard option(s) + $nAlways always-run diagnostic(s) of $nSel selectable;$docNote $nCli CLI-only documented (never executed); $nPf routed to the pre-flight, $nRb CLI-only rollback entries (not applied).")
         $L.Add('  - !task: {path: ' + (ConvertTo-NxYq ("Tasks/$($cat.name.ToLowerInvariant()).yml")) + '}')
         $L.Add('')
     }
@@ -1396,18 +1542,27 @@ function New-NxPreflightYml($Model) {
 function New-NxCategoryYml($Model, $Cat) {
     $L = New-NxLineList
     $nSel = @($Cat.selectable).Count
+    $nAlways = @($Cat.selectable | Where-Object { [string]$_.emitMode -eq 'always' }).Count
     $nEmit = @($Cat.selectable | Where-Object { $_.wizardInclude }).Count
+    $nCli = $nSel - $nEmit
     $nPf = @($Cat.preflightRouted).Count
     $nRb = @($Cat.rollbackRouted).Count
+    $nDoc = @($Cat.documented).Count
     $L.Add('# SPDX-License-Identifier: MIT')
     $L.Add('# NEXTRIX category task file. GENERATED FILE, do not edit by hand.')
     $L.Add("# Source: registry/$($Cat.file) ($($Cat.categoryName)). Playbook version $($Model.version).")
     if ($nEmit -eq 0) {
-        $L.Add('# No wizard-visible actions in the approved surface; this task is not referenced by main.yml.')
+        $L.Add('# No playbook-visible actions; this task is not referenced by main.yml.')
     } else {
-        $L.Add('# Every action is option-gated (option name = checkbox or form factor):')
-        $L.Add('# unselected choices and the other form factor never run. Advanced/troubleshooting')
-        $L.Add('# entries are CLI-only and absent.')
+        $L.Add('# Executable actions are option-gated (option name = checkbox or form factor):')
+        $L.Add('# unselected choices and the other form factor never run.')
+    }
+    if ($nAlways -gt 0) { $L.Add('# Read-only diagnostics in this file run for every profile (no option gate).') }
+    if ($nCli -gt 0) {
+        $L.Add('# CLI-only entries are documented below as comments; the playbook never runs them.')
+    }
+    if ($nDoc -gt 0) {
+        $L.Add('# Report-only entries (no apply actions) are documented below; nothing runs.')
     }
     if ($nPf -gt 0 -or $nRb -gt 0) {
         $routed = @()
@@ -1418,8 +1573,9 @@ function New-NxCategoryYml($Model, $Cat) {
     $L.Add('---')
     $L.Add('title: ' + (ConvertTo-NxYq ("NEXTRIX $($Cat.name) - $($Cat.categoryName)")))
     $L.Add('description: >')
-    $L.Add("  Generated from registry/$($Cat.file): $nSel selectable tweak option(s)")
-    if ($nEmit -eq 0) { $L.Add('  No wizard-visible actions in the approved fourteen-checkbox surface (CLI-only).') }
+    $L.Add("  Generated from registry/$($Cat.file): $nSel selectable tweak(s); $nEmit")
+    $L.Add("  playbook-visible, $nCli CLI-only (documented, never executed)")
+    if ($nDoc -gt 0) { $L.Add("  plus $nDoc report-only entry(ies) with no apply actions (documented only)") }
     if ($nPf -gt 0) { $L.Add("  and $nPf tweak(s) routed to the mandatory pre-flight") }
     if ($nRb -gt 0) { $L.Add("  and $nRb CLI-only rollback entries (rollback is never an install action)") }
     $L.Add('  (option names are checkboxes or the Desktop/Laptop form factor). Function')
@@ -1428,16 +1584,31 @@ function New-NxCategoryYml($Model, $Cat) {
     $L.Add('actions:')
     if ($nEmit -eq 0) {
         # Valid YAML, no effects: main.yml does not reference categories with no
-        # wizard-visible action. An empty `actions:` value is not an action list.
-        $L.Add("  - !status: {status: 'No wizard-visible actions in the approved surface; not referenced by main.yml.'}")
+        # playbook-visible action. An empty `actions:` value is not an action list.
+        $L.Add("  - !status: {status: 'No playbook-visible actions; not referenced by main.yml.'}")
     }
     foreach ($entry in $Cat.selectable) {
         $t = $entry.tweak
-        if (-not $entry.wizardInclude) { continue }   # tooling-only: presetExcluded or pending engine function
-        $option = $entry.groupOption
-        $presetMark = ''
         $L.Add('')
-        $L.Add('  # ' + (ConvertTo-NxYq ("$($t.id) $($t.name)")) + $presetMark)
+        $L.Add('  # ' + (ConvertTo-NxYq ("$($t.id) $($t.name)")))
+        if ([string]$entry.emitMode -eq 'cli') {
+            $L.Add('  #   CLI-only: not a wizard option, never executed by this playbook.')
+            foreach ($item in @($entry.items)) {
+                if ($item.kind -ne 'powerShell') { continue }
+                $doc = [string]$item.command
+                if ($item.ContainsKey('docCommand')) { $doc = [string]$item.docCommand }
+                # '<operator-supplied>' is the explicit empty-value marker (allowed
+                # in comments); any other placeholder hides the whole invocation.
+                $probe = $doc.Replace('<operator-supplied>', '')
+                if ($probe -match '<[^<>]+>' -or $probe -match '(?i)runtime-selected') {
+                    $L.Add('  #   invocation requires an operator-supplied parameter value (not emitted)')
+                } else {
+                    $L.Add('  #   CLI: ' + $doc)
+                }
+            }
+            continue
+        }
+        $option = $entry.groupOption
         foreach ($item in $entry.items) {
             if ($item.kind -eq 'powerShell') {
                 if ($item.command -like 'Invoke-NxRegistryTweak*') {
@@ -1453,10 +1624,16 @@ function New-NxCategoryYml($Model, $Cat) {
                 $L.Add('    runas: currentUserElevated')
                 $L.Add('    errorAction: Notify')
                 if (@($item.builds).Count -gt 0) { $L.Add('    builds: ' + (ConvertTo-NxYamlFlowStrings $item.builds)) }
-                $L.Add('    option: ' + (ConvertTo-NxYq $option))
+                if ([string]$entry.emitMode -eq 'option') { $L.Add('    option: ' + (ConvertTo-NxYq $option)) }
                 $L.Add('    weight: 2')
             }
         }
+    }
+    foreach ($t in @($Cat.documented)) {
+        $L.Add('')
+        $L.Add('  # ' + (ConvertTo-NxYq ("$($t.id) $($t.name)")))
+        $L.Add('  #   report-only: modificationType ''none'' with no apply actions; nothing to run.')
+        $L.Add('  #   See the registry entry for the report and verification procedure.')
     }
     return ($L -join "`r`n") + "`r`n"
 }
@@ -1537,6 +1714,62 @@ foreach ($cat in $model.categories) {
     $renderedFiles += @{ path = "Configuration\Tasks\$($cat.name.ToLowerInvariant()).yml"; content = (New-NxCategoryYml $model $cat) }
 }
 $renderedFiles += @{ path = 'Executables\nxcore-manifest.json'; content = ((New-NxManifestJson $model $inventory $engineFiles $regFiles) + "`r`n") }
+foreach ($rf in $renderedFiles) { $rf.content = Remove-NxTrailingWhitespace ([string]$rf.content) }
+
+# ---- generator self-verification (deterministic; fail closed) ----
+# Proves the emission contract from the rendered text, not from the model:
+#   * every selectable entry has a block in its category task file;
+#   * exactly one !powerShell per translatable action of every executable entry;
+#   * CLI-only entries never produce an executable action;
+#   * the wizard stays 5 pages / 4 checkbox pages / 14 checkboxes.
+$routedCount = 0
+foreach ($cat in $model.categories) { $routedCount += @($cat.preflightRouted).Count + @($cat.rollbackRouted).Count }
+$expectedHeaders = $allTweaks.Count - $routedCount
+$expectedExec = 0
+foreach ($cat in $model.categories) {
+    foreach ($e in @($cat.selectable)) { if ([string]$e.emitMode -ne 'cli') { $expectedExec += @($e.items).Count } }
+}
+$headersSeen = 0; $execSeen = 0
+foreach ($rf in $renderedFiles) {
+    if ($rf.path -notlike 'Configuration\Tasks\nx*.yml') { continue }
+    if ($rf.path -like '*\nxcore.yml') { continue }   # pre-flight, counted separately
+    $headersSeen += ([regex]::Matches([string]$rf.content, "(?m)^  # 'NX\d{2}-\d{3} ")).Count
+    $execSeen += ([regex]::Matches([string]$rf.content, "(?m)^  - !powerShell:")).Count
+}
+if ($headersSeen -ne $expectedHeaders) {
+    throw "GENERATOR: $headersSeen selectable entry block(s) emitted, expected $expectedHeaders - every selectable tweak must appear in its category task file (CLI-only entries as comments)"
+}
+if ($execSeen -ne $expectedExec) {
+    throw "GENERATOR: $execSeen !powerShell action(s) emitted, expected $expectedExec - CLI-only entries must never be executable"
+}
+$confText = [string](@($renderedFiles | Where-Object { $_.path -eq 'playbook.conf' })[0].content)
+[xml]$confDoc = $confText
+$confPages = @($confDoc.Playbook.FeaturePages.ChildNodes | Where-Object { $_.NodeType -eq 'Element' })
+$confCbPages = @($confPages | Where-Object { $_.LocalName -eq 'CheckboxPage' })
+$confCbCount = 0
+foreach ($p in $confCbPages) { $confCbCount += @($p.Options.ChildNodes | Where-Object { $_.NodeType -eq 'Element' }).Count }
+if ($confPages.Count -ne 5) { throw "GENERATOR: emitted $($confPages.Count) wizard page(s), expected 5" }
+if ($confCbPages.Count -ne 4) { throw "GENERATOR: emitted $($confCbPages.Count) checkbox page(s), expected 4" }
+if ($confCbCount -ne 14) { throw "GENERATOR: emitted $confCbCount checkbox(es), expected 14" }
+
+# HKCU scope: every emitted action runs as currentUserElevated (AME `runas`).
+# HKCU therefore resolves to the elevated operator's hive, which is the
+# interactive user in the normal UAC flow but would be a different admin account
+# when a standard user elevates with other credentials. The generator cannot
+# redirect HKCU without an engine-side HKU\<interactive SID> write, so it reports
+# the affected emitted entries instead of guessing a `runas` value.
+$hkcuEmitted = @()
+foreach ($cat in $model.categories) {
+    foreach ($e in @($cat.selectable)) {
+        if ([string]$e.emitMode -eq 'cli') { continue }
+        foreach ($act in @($e.tweak.apply.actions)) {
+            if ((Test-NxProp $act 'type') -and [string]$act.type -eq 'registry' -and (Test-NxProp $act 'path') -and ([string]$act.path -like 'HKCU:*')) {
+                if ($hkcuEmitted -notcontains [string]$e.tweak.id) { $hkcuEmitted += [string]$e.tweak.id }
+            }
+        }
+    }
+}
+$hkcuEmitted = @($hkcuEmitted | Sort-Object)
 
 # ---- dry run: print the resolved action graph, write nothing ----
 if ($DryRun) {
@@ -1545,6 +1778,7 @@ if ($DryRun) {
     Write-Output "Engine:      $($engineFiles.Count) module(s) (src/nxcore/** + src/nxsession/NX18.ps1); $($inventory.Count) inventoried function(s)"
     Write-Output "Version:     $Version"
     Write-Output "Output:      $OutDir (NOT written in dry run)"
+    Write-Output ("HKCU scope:  $($hkcuEmitted.Count) emitted entry(ies) write HKCU under runas=currentUserElevated: $($hkcuEmitted -join ', ')")
     Write-Output ''
     Write-Output 'Preflight order (main.yml !task sequence):'
     $pos = 1
@@ -1563,26 +1797,36 @@ if ($DryRun) {
         $nSel = @($cat.selectable).Count
         $nPf = @($cat.preflightRouted).Count
         $nRb = @($cat.rollbackRouted).Count
-        Write-Output "  tweaks: $(@($cat.tweaks).Count) total; $nSel selectable; $nPf routed to pre-flight; $nRb routed to rollback"
-        $psCount = 0; $regCount = 0
+        $nDoc = @($cat.documented).Count
+        Write-Output "  tweaks: $(@($cat.tweaks).Count) total; $nSel selectable; $nDoc report-only documented; $nPf routed to pre-flight; $nRb routed to rollback"
+        $psCount = 0; $regCount = 0; $cliCount = 0
         foreach ($entry in $cat.selectable) {
+            $isCli = ([string]$entry.emitMode -eq 'cli')
             foreach ($item in $entry.items) {
+                if ($isCli) { $cliCount++; continue }
                 if ($item.kind -eq 'powerShell') { $psCount++ }
                 if ($item.command -like 'Invoke-NxRegistryTweak*') { $regCount++ }
             }
         }
-        Write-Output "  actions: $psCount !powerShell ($regCount journaled registry writes via Invoke-NxRegistryTweak), 0 !registryValue, $(1 + $nSel) !status"
+        Write-Output "  actions: $psCount executable !powerShell ($regCount journaled registry writes via Invoke-NxRegistryTweak), $cliCount CLI-only command(s) documented as comments, 0 !registryValue, $(1 + $nSel) !status"
         $optParts = @()
         foreach ($entry in $cat.selectable) {
             $mark = 'preset'
             if (-not $entry.checked) { $mark = 'presetExcluded->UNCHECKED' }
+            if ([string]$entry.emitMode -eq 'cli') { $mark = 'CLI-only' }
+            if ([string]$entry.emitMode -eq 'always') { $mark = 'always-run' }
             $optParts += "$($entry.option) [$mark]"
         }
         Write-Output ("  options: " + ($optParts -join ', '))
         Write-Output '  action graph:'
         foreach ($entry in $cat.selectable) {
+            $tag = 'CLI-only comment, never runs'
+            if ([string]$entry.emitMode -eq 'option') { $tag = 'option ' + $entry.groupOption }
+            if ([string]$entry.emitMode -eq 'always') { $tag = 'always-run (both profiles)' }
             foreach ($item in $entry.items) {
-                Write-Output "    $($entry.option) -> !powerShell $($item.command)"
+                $shown = [string]$item.command
+                if ([string]$entry.emitMode -eq 'cli' -and $item.ContainsKey('docCommand')) { $shown = [string]$item.docCommand }
+                Write-Output "    $($entry.option) [$tag] -> !powerShell $shown"
             }
         }
         Write-Output ''
