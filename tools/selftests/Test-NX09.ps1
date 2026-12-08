@@ -24,10 +24,14 @@ $root = Join-Path $PSScriptRoot '..\..\src\nxcore'
 . (Join-Path $root 'NxJournal.ps1')
 . (Join-Path $root 'functions\NX09.ps1')
 
-$pass = 0; $fail = 0
+$pass = 0; $fail = 0; $pending = 0
 function Assert-Nx([string]$Name, [bool]$Condition, [string]$Detail = '') {
     if ($Condition) { $script:pass++; Write-Output ("PASS: $Name") }
     else { $script:fail++; Write-Output ("FAIL: $Name $Detail") }
+}
+function Assert-NxPending([string]$Name, [bool]$Landed, [string]$Detail = '') {
+    if ($Landed) { $script:pass++; Write-Output ("PASS: $Name") }
+    else { $script:pending++; Write-Output ("PENDING: $Name - fix not landed ($Detail)") }
 }
 
 # ---------------------------------------------------------------------------
@@ -239,6 +243,21 @@ try {
     try { Resolve-NxReportOutputPath -OutputFolder $fileAsFolder -FileName 'x.htm' | Out-Null } catch { $threw = $true }
     Assert-Nx 'report path: file-as-folder refused' $threw
 
+    # A reparse-point component could redirect the report outside the chosen
+    # folder, so it must be refused. Junctions are creatable without elevation.
+    $reparseTarget = Join-Path $tmp 'reparse-target'
+    New-Item -Path $reparseTarget -ItemType Directory -Force | Out-Null
+    $reparseLink = Join-Path $tmp 'reparse-link'
+    $junctionOk = $true
+    try { New-Item -Path $reparseLink -ItemType Junction -Target $reparseTarget -ErrorAction Stop | Out-Null } catch { $junctionOk = $false }
+    if ($junctionOk) {
+        $reparseThrew = $false
+        try { Resolve-NxReportOutputPath -OutputFolder $reparseLink -FileName 'x.htm' | Out-Null } catch { $reparseThrew = $true }
+        Assert-Nx 'report path: refuses a reparse-point component' $reparseThrew "link=$reparseLink threw=$reparseThrew"
+    } else {
+        Assert-NxPending 'report path: refuses a reparse-point component' $false "could not create a junction fixture (host policy): $($Error[0].Exception.Message)"
+    }
+
     # ---------------------------------------------------------------------
     # 10. Journal round-trip: powerSetting entry carries BOTH planes
     # ---------------------------------------------------------------------
@@ -332,8 +351,10 @@ try {
         schemes  = $null
         active   = $null
         failSet  = @()
+        dropAc   = $false
         calls    = (New-Object System.Collections.Generic.List[object])
         nextGuid = '11111111-2222-3333-4444-555555555555'
+        values   = @{}
     }
     $nx09FakeReset = {
         $s = New-Object System.Collections.Specialized.OrderedDictionary
@@ -343,7 +364,9 @@ try {
         $nx09FakeState.schemes = $s
         $nx09FakeState.active = $fakeBalanced
         $nx09FakeState.failSet = @()
+        $nx09FakeState.dropAc = $false
         $nx09FakeState.calls = New-Object System.Collections.Generic.List[object]
+        $nx09FakeState.values = @{}
     }
     $nx09FakePowerCfg = {
         param([string[]]$PowerCfgArgs, [switch]$RequireSuccess)
@@ -364,6 +387,38 @@ try {
             '/getactivescheme' {
                 $g = [string]$nx09FakeState.active
                 $out = "Power Scheme GUID: $g  ($($nx09FakeState.schemes[$g]))"
+            }
+            '/query' {
+                $g = [string]$PowerCfgArgs[1]
+                if ($g -eq 'SCHEME_CURRENT') { $g = [string]$nx09FakeState.active }
+                $sub = [string]$PowerCfgArgs[2]; $set = [string]$PowerCfgArgs[3]
+                $key = "$g|$sub|$set".ToLower()
+                $v = $nx09FakeState.values[$key]
+                if ($null -eq $v) {
+                    $out = "Power Scheme GUID: $g  ($($nx09FakeState.schemes[$g]))"
+                } else {
+                    $out = @"
+Power Scheme GUID: $g  ($($nx09FakeState.schemes[$g]))
+  Subgroup GUID: $sub  (Fake subgroup)
+    Power Setting GUID: $set  (Fake setting)
+    Current AC Power Setting Index: 0x$('{0:x8}' -f [int64]$v.ac)
+    Current DC Power Setting Index: 0x$('{0:x8}' -f [int64]$v.dc)
+"@
+                }
+            }
+            '/setacvalueindex' {
+                $g = [string]$PowerCfgArgs[1]; $sub = [string]$PowerCfgArgs[2]; $set = [string]$PowerCfgArgs[3]
+                $key = "$g|$sub|$set".ToLower()
+                if ($null -eq $nx09FakeState.values[$key]) { $nx09FakeState.values[$key] = @{ ac = 0; dc = 0 } }
+                # dropAc simulates an accepted /setac that did not take effect, so
+                # the post-apply re-query fails and the safe-stop path runs.
+                if (-not $nx09FakeState.dropAc) { $nx09FakeState.values[$key].ac = [int64]$PowerCfgArgs[4] }
+            }
+            '/setdcvalueindex' {
+                $g = [string]$PowerCfgArgs[1]; $sub = [string]$PowerCfgArgs[2]; $set = [string]$PowerCfgArgs[3]
+                $key = "$g|$sub|$set".ToLower()
+                if ($null -eq $nx09FakeState.values[$key]) { $nx09FakeState.values[$key] = @{ ac = 0; dc = 0 } }
+                $nx09FakeState.values[$key].dc = [int64]$PowerCfgArgs[4]
             }
             '/duplicatescheme' {
                 $tpl = [string]$PowerCfgArgs[1]
@@ -660,6 +715,48 @@ try {
         Assert-Nx 'R8 own fallback: switch-away was invoked' (@($callsR8 | Where-Object { $_.verb -eq '/setactive' -and $_.args -match [regex]::Escape($fakeBalanced) }).Count -ge 1) ("setactive=$(@($callsR8 | Where-Object { $_.verb -eq '/setactive' }).Count)")
         Assert-Nx 'R8 own fallback: pre-existing plan retained' ($nx09FakeState.schemes.Contains($fakePlanGuid) -and @($callsR8 | Where-Object { $_.verb -eq '/delete' }).Count -eq 0) ("deletes=$(@($callsR8 | Where-Object { $_.verb -eq '/delete' }).Count)")
         Assert-Nx 'R8 own fallback: no failed steps' (@($rbR8.failed).Count -eq 0) ("failed=" + ((@($rbR8.failed) | ForEach-Object { $_.reason }) -join ' | '))
+
+        # S. Nullable planes: an omitted plane is a true no-op in apply AND
+        #    rollback, while an explicit 0 is a real request.
+        & $nx09FakeReset
+        $jrnPlanes = Join-Path $tmp 'nx09-planes'
+        $null = Initialize-NxJournal -Path $jrnPlanes
+        $pSub = $script:NxPowerSettingGuids.SubgroupPciExpress
+        $pSet = $script:NxPowerSettingGuids.SettingAspm
+        $pKey = "$fakeBalanced|$pSub|$pSet".ToLower()
+        $nx09FakeState.values[$pKey] = @{ ac = 0; dc = 2 }
+        $beforePlane = $nx09FakeState.calls.Count
+        $planeApply = Set-NxPcieAspm -JournalRoot $jrnPlanes -AcValue 1 -Approved
+        $planeCalls = @($nx09FakeState.calls | Select-Object -Skip $beforePlane)
+        Assert-Nx 'planes: apply omitting DC writes only AC' ($planeApply.outcome -eq 'Applied' -and @($planeCalls | Where-Object { $_.verb -eq '/setacvalueindex' }).Count -eq 1 -and @($planeCalls | Where-Object { $_.verb -eq '/setdcvalueindex' }).Count -eq 0) ("outcome=$($planeApply.outcome) setdc=$(@($planeCalls | Where-Object { $_.verb -eq '/setdcvalueindex' }).Count)")
+        $planeJournal = Read-NxJournal -Path $jrnPlanes
+        $planeVerify = @($planeJournal.entries | Where-Object { $_.tweakId -eq 'NX09-004' -and $_.operation -eq 'verify' })[0]
+        Assert-Nx 'planes: journal marks AC touched and DC untouched' ([bool]$planeVerify.modified.acTouched -eq $true -and [bool]$planeVerify.modified.dcTouched -eq $false -and [int64]$planeVerify.modified.acIndex -eq 1 -and [int64]$planeVerify.modified.dcIndex -eq 2)
+        $beforePlaneRb = $nx09FakeState.calls.Count
+        $planeRb = Invoke-Nx09Rollback -JournalRoot $jrnPlanes -TweakId 'NX09-004'
+        $planeRbCalls = @($nx09FakeState.calls | Select-Object -Skip $beforePlaneRb)
+        Assert-Nx 'planes: rollback restores only the touched AC plane' (@($planeRb.restored).Count -eq 1 -and @($planeRbCalls | Where-Object { $_.verb -eq '/setacvalueindex' }).Count -eq 1 -and @($planeRbCalls | Where-Object { $_.verb -eq '/setdcvalueindex' }).Count -eq 0) ("restored=$(@($planeRb.restored).Count) setdc=$(@($planeRbCalls | Where-Object { $_.verb -eq '/setdcvalueindex' }).Count)")
+        Assert-Nx 'planes: untouched DC keeps its captured value' ([int64]$nx09FakeState.values[$pKey].ac -eq 0 -and [int64]$nx09FakeState.values[$pKey].dc -eq 2) ("ac=$($nx09FakeState.values[$pKey].ac) dc=$($nx09FakeState.values[$pKey].dc)")
+        $nx09FakeState.values[$pKey] = @{ ac = 1; dc = 1 }
+        $beforeZero = $nx09FakeState.calls.Count
+        $planeZero = Set-NxPcieAspm -JournalRoot $jrnPlanes -AcValue 0 -DcValue 0 -Approved
+        $zeroCalls = @($nx09FakeState.calls | Select-Object -Skip $beforeZero)
+        Assert-Nx 'planes: explicit 0 is a real request for both planes' ($planeZero.outcome -eq 'Applied' -and @($zeroCalls | Where-Object { $_.verb -eq '/setacvalueindex' }).Count -eq 1 -and @($zeroCalls | Where-Object { $_.verb -eq '/setdcvalueindex' }).Count -eq 1)
+        $bothNullThrew = $false
+        try { Set-NxPlanSettingValue -TweakId 'NX09-TEST' -JournalRoot $jrnPlanes -SubgroupGuid $pSub -SettingGuid $pSet -AcIndex $null -DcIndex $null -Approved | Out-Null } catch { $bothNullThrew = ([string]$_.Exception.Message -match 'at least one') }
+        Assert-Nx 'planes: both omitted is refused' $bothNullThrew
+
+        # Safe stop after a failed verification must restore ONLY the planes this
+        # apply actually touched; an omitted (null) DC plane must not be written.
+        & $nx09FakeReset
+        $nx09FakeState.dropAc = $true
+        $jrnSafe = Join-Path $tmp 'nx09-safestop'
+        $null = Initialize-NxJournal -Path $jrnSafe
+        $nx09FakeState.values[$pKey] = @{ ac = 0; dc = 2 }
+        $beforeSafe = $nx09FakeState.calls.Count
+        $safeStop = Set-NxPcieAspm -JournalRoot $jrnSafe -AcValue 1 -Approved
+        $safeCalls = @($nx09FakeState.calls | Select-Object -Skip $beforeSafe)
+        Assert-Nx 'safe-stop: restores only the touched AC plane' ($safeStop.outcome -eq 'Failed' -and @($safeCalls | Where-Object { $_.verb -eq '/setdcvalueindex' }).Count -eq 0 -and @($safeCalls | Where-Object { $_.verb -eq '/setacvalueindex' }).Count -ge 2) ("outcome=$($safeStop.outcome) setdc=$(@($safeCalls | Where-Object { $_.verb -eq '/setdcvalueindex' }).Count) setac=$(@($safeCalls | Where-Object { $_.verb -eq '/setacvalueindex' }).Count)")
     } finally {
         Set-Item -Path Function:\Invoke-NxPowerCfg -Value $realPowerCfgDef
     }
@@ -678,6 +775,6 @@ $nx09_p = @($nx09_004.apply.actions)[0].parameters
 Assert-Nx 'value contract: NX09-004 AC = 0' ([int]$nx09_p.acValue -eq 0) ([string]$nx09_p.acValue)
 Assert-Nx 'value contract: NX09-004 DC = 2' ([int]$nx09_p.dcValue -eq 2) ([string]$nx09_p.dcValue)
 
-Write-Output ("RESULT: " + $pass + " passed, " + $fail + " failed")
+Write-Output ("RESULT: " + $pass + " passed, " + $fail + " failed (" + $pending + " pending)")
 if ($fail -gt 0) { exit 1 }
 exit 0

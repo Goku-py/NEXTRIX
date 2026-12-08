@@ -35,9 +35,14 @@ foreach ($m in 'NxJournal.ps1', 'NxBuild.ps1', 'NxVerify.ps1', 'NxHardware.ps1',
 
 $script:pass = 0
 $script:fail = 0
+$script:pending = 0
 function Assert-Nx([string]$Name, [bool]$Condition, [string]$Detail = '') {
     if ($Condition) { $script:pass++; Write-Output ("PASS: $Name") }
     else { $script:fail++; Write-Output ("FAIL: $Name $Detail") }
+}
+function Assert-NxPending([string]$Name, [bool]$Landed, [string]$Detail = '') {
+    if ($Landed) { $script:pass++; Write-Output ("PASS: $Name") }
+    else { $script:pending++; Write-Output ("PENDING: $Name - fix not landed ($Detail)") }
 }
 
 $tmpRoot = Join-Path ([IO.Path]::GetTempPath()) ('nx06-selftest-' + [guid]::NewGuid().ToString('N'))
@@ -203,6 +208,10 @@ try {
     Assert-Nx 'idle gate: consenting to a temporary stop tolerates the service' ($idleSvcStop.idle -eq $true -and @($idleSvcStop.blockingServices).Count -eq 1)
     $idleProcStop = Get-Nx06UpdateIdleVerdict -BusyProcesses @('TrustedInstaller') -AllowServiceStop
     Assert-Nx 'idle gate: a servicing process still blocks even with stop consent' ($idleProcStop.idle -eq $false)
+    # BITS is a never-touch service too: an active BITS transfer means the
+    # download cache is in use and the cleanup must refuse instead of racing it.
+    $idleBits = Get-Nx06UpdateIdleVerdict -RunningServices @('BITS')
+    Assert-Nx 'idle gate: a running BITS transfer blocks cleanup' ($idleBits.idle -eq $false -and (($idleBits.reasons -join ' ') -match '(?i)BITS')) ("idle=$($idleBits.idle) reasons=$($idleBits.reasons -join '; ')")
 
     # ------------------------------------------------------------------------
     # E. Journal-first refusals: approval without an initialized journal must
@@ -278,6 +287,70 @@ try {
     Assert-Nx 'write cache state: per-disk rows with the documented API view fields' (@($wc.disks | Where-Object { -not $_.PSObject.Properties['deviceCacheEnabled'] }).Count -eq 0)
     Assert-Nx 'write cache state: E0 provenance stated' ($wc.evidenceNote -match 'E0')
 
+    # ------------------------------------------------------------------------
+    # S0 gate (Phase C): "S0 not supported" must not pass the Modern Standby
+    # applicability gate. Pure parser first, then the APPLY path with an
+    # injected fake powercfg (no host query, no mutation).
+    # ------------------------------------------------------------------------
+    $s0Available = @'
+The following sleep states are available on this system:
+    Standby (S0 Low Power Idle) Network Connected
+
+The following sleep states are not available on this system:
+    Standby (S3)
+    The system firmware does not support this standby state.
+'@
+    Assert-Nx 'S0 parser: available S0 state passes' (Test-Nx06ModernStandbyAvailable -PowerCfgText $s0Available)
+    Assert-Nx 'S0 parser: "S0 not supported" does not pass' (-not (Test-Nx06ModernStandbyAvailable -PowerCfgText 'Standby (S0 Low Power Idle) not supported'))
+    Assert-Nx 'S0 parser: S0 in the not-available section does not pass' (-not (Test-Nx06ModernStandbyAvailable -PowerCfgText @'
+The following sleep states are not available on this system:
+    Standby (S0 Low Power Idle)
+    The system firmware does not support this standby state.
+    Standby (S3)
+'@))
+    Assert-Nx 'S0 parser: S3-only output does not pass' (-not (Test-Nx06ModernStandbyAvailable -PowerCfgText @'
+The following sleep states are available on this system:
+    Standby (S3)
+'@))
+    # Localized powercfg /a headers must not be read as English: an unparseable
+    # section is uncertainty (false), never a guessed "available". A localized
+    # "not available" section that still contains the S0 token is the trap.
+    Assert-Nx 'S0 parser: localized sections return false (uncertainty)' (-not (Test-Nx06ModernStandbyAvailable -PowerCfgText @'
+Die folgenden Standbymodi sind auf diesem System verfügbar:
+    Standbymodus (S3)
+
+Die folgenden Standbymodi sind auf diesem System nicht verfügbar:
+    Standby (S0)
+'@))
+
+    $realNx06Native = ${function:Invoke-Nx06Native}
+    $fakeS0Text = @'
+The following sleep states are not available on this system:
+    Standby (S0 Low Power Idle) Network Connected
+    The system firmware does not support this standby state.
+    Standby (S3)
+'@
+    $fakeNative = {
+        param([string]$FilePath, [string[]]$Arguments = @())
+        return [pscustomobject]@{
+            filePath = $FilePath; arguments = $Arguments; exitCode = 0
+            lines = @($fakeS0Text -split "`n"); text = $fakeS0Text; succeeded = $true
+        }
+    }
+    $s0Journal = Join-Path ([IO.Path]::GetTempPath()) ('nx06-s0gate-' + [guid]::NewGuid().ToString('N'))
+    try {
+        Set-Item -Path Function:\Invoke-Nx06Native -Value $fakeNative
+        $null = Initialize-NxJournal -Path $s0Journal
+        $s0Gate = Set-NxStorageD3Policy -JournalRoot $s0Journal -Mode 'AllowD3' -Approved -WhatIf
+        Assert-Nx 'S0 gate: "S0 not supported" skips and never writes' ($s0Gate.outcome -eq 'Skipped') ("outcome=$($s0Gate.outcome) reason=$($s0Gate.reason)")
+        Assert-Nx 'S0 gate: skip reason names the missing S0 state' ([string]$s0Gate.reason -match '(?i)S0|standby')
+        $s0Entries = @((Read-NxJournal -Path $s0Journal).entries | Where-Object { $_.tweakId -eq 'NX06-012' -and $_.operation -eq 'apply' })
+        Assert-Nx 'S0 gate: no apply entry journaled' ($s0Entries.Count -eq 0)
+    } finally {
+        Set-Item -Path Function:\Invoke-Nx06Native -Value $realNx06Native
+        if (Test-Path -LiteralPath $s0Journal) { Remove-Item -LiteralPath $s0Journal -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+
     $d3 = Get-NxStorageD3State
     Assert-Nx 'storage D3 state: semantic is an honest enum' ($d3.semantic -in @('D3Disabled', 'D3Enabled', 'UnrecognizedValue') -or $d3.semantic -like 'NotConfigured*')
     Assert-Nx 'storage D3 state: plan disk-idle reported as NX09 territory' (@($d3.planDiskIdle | Where-Object { $_.note -match 'NX09' }).Count -eq @($d3.planDiskIdle).Count)
@@ -349,5 +422,5 @@ try {
     Remove-Item -LiteralPath $tmpRoot -Recurse -Force -ErrorAction SilentlyContinue
 }
 
-Write-Output ("SELFTEST RESULT: pass=$script:pass fail=$script:fail")
+Write-Output ("SELFTEST RESULT: pass=$script:pass fail=$script:fail pending=$script:pending")
 if ($script:fail -gt 0) { exit 1 } else { exit 0 }

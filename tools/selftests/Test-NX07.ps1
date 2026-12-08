@@ -22,10 +22,14 @@ $root = Join-Path $PSScriptRoot '..\..\src\nxcore'
 . (Join-Path $root 'NxJournal.ps1')
 . (Join-Path $root 'functions\NX07.ps1')
 
-$pass = 0; $fail = 0
+$pass = 0; $fail = 0; $pending = 0
 function Assert-Nx07([string]$Name, [bool]$Condition, [string]$Detail = '') {
     if ($Condition) { $script:pass++; Write-Output ("PASS: $Name") }
     else { $script:fail++; Write-Output ("FAIL: $Name $Detail") }
+}
+function Assert-Nx07Pending([string]$Name, [bool]$Landed, [string]$Detail = '') {
+    if ($Landed) { $script:pass++; Write-Output ("PASS: $Name") }
+    else { $script:pending++; Write-Output ("PENDING: $Name - Phase C fix not landed ($Detail)") }
 }
 
 # ---------------------------------------------------------------------------
@@ -301,6 +305,33 @@ $nx07StrengthParam = (Get-Command -Name 'Set-Nx07WifiTransmitPower').Parameters[
 $nx07StrengthSet = @($nx07StrengthParam.Attributes | Where-Object { $_ -is [System.Management.Automation.ValidateSetAttribute] } | ForEach-Object { $_.ValidValues })
 Assert-Nx07 'value contract: NX07-015 engine accepts DriverDefault' ($nx07StrengthSet -contains 'DriverDefault') ($nx07StrengthSet -join ',')
 
-Write-Output ("RESULT: $pass passed, $fail failed")
+# ---------------------------------------------------------------------------
+# Phase C: no literal placeholder parameter may be emitted for a NX07 entry
+# (NX07-022 carried '<full path to the game's .exe>').
+# ---------------------------------------------------------------------------
+$placeholderIssues = New-Object System.Collections.Generic.List[string]
+foreach ($t in @($nx07Reg.tweaks)) {
+    foreach ($a in @($t.apply.actions)) {
+        $vals = @()
+        if ($a.PSObject.Properties['name'] -and -not [string]::IsNullOrWhiteSpace([string]$a.name)) { $vals += [string]$a.name }
+        if ($a.PSObject.Properties['data']) { $vals += [string]$a.data }
+        if ($a.PSObject.Properties['parameters'] -and $null -ne $a.parameters) {
+            foreach ($p in $a.parameters.PSObject.Properties) { if ($null -ne $p.Value) { $vals += [string]$p.Value } }
+        }
+        foreach ($v in $vals) {
+            if ($v -match '<[^>]+>') { $placeholderIssues.Add("$($t.id): $v") }
+        }
+    }
+}
+Assert-Nx07 'no literal <...> placeholder parameter is emitted by NX07' ($placeholderIssues.Count -eq 0) ($placeholderIssues -join '; ')
+$nx07_022 = @($nx07Reg.tweaks | Where-Object { $_.id -eq 'NX07-022' })[0]
+$nx07_022_p = @($nx07_022.apply.actions)[0].parameters
+$nx07_022_placeholder = [string]$nx07_022_p.appPath
+$nx07_022_docs = (@($nx07_022.description, $nx07_022.objective, $nx07_022.technicalExplanation, $nx07_022.proposedState) -join ' ')
+$nx07_022_valueOk = [string]::IsNullOrWhiteSpace($nx07_022_placeholder) -or $nx07_022_placeholder -match '(?i)^@?runtime[-\s]?selected$'
+$nx07_022_documented = $nx07_022_docs -match '(?i)runtime[-\s]?selected|supplied at runtime'
+Assert-Nx07 'NX07-022 app path is empty or a valid runtime-selected marker (no <...> literal)' ($nx07_022_valueOk -and $nx07_022_placeholder -notmatch '<[^>]+>' -and $nx07_022_documented) "appPath='$nx07_022_placeholder' documented=$nx07_022_documented"
+
+Write-Output ("RESULT: $pass passed, $fail failed ($pending pending)")
 if ($fail -gt 0) { exit 1 }
 exit 0

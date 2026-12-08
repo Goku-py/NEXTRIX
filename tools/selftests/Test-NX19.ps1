@@ -28,9 +28,14 @@ foreach ($m in 'NxJournal.ps1', 'NxBuild.ps1', 'NxVerify.ps1', 'NxHardware.ps1',
 
 $script:pass = 0
 $script:fail = 0
+$script:pending = 0
 function Assert-Nx([string]$Name, [bool]$Condition, [string]$Detail = '') {
     if ($Condition) { $script:pass++; Write-Output ("PASS: $Name") }
     else { $script:fail++; Write-Output ("FAIL: $Name $Detail") }
+}
+function Assert-NxPending([string]$Name, [bool]$Landed, [string]$Detail = '') {
+    if ($Landed) { $script:pass++; Write-Output ("PASS: $Name") }
+    else { $script:pending++; Write-Output ("PENDING: $Name - Phase C fix not landed ($Detail)") }
 }
 
 $tmpJournal = Join-Path ([IO.Path]::GetTempPath()) ('nx19-selftest-' + [guid]::NewGuid().ToString('N'))
@@ -664,11 +669,30 @@ try {
     Assert-Nx 'derivation functions require a topology/model input' (((Get-Command New-NxCpuSetPlan).Parameters.Keys -contains 'Topology') -and ((Get-Command New-NxCustomSchedulingPlan).Parameters.Keys -contains 'Topology') -and ((Get-Command Resolve-NxTopologyPool).Parameters.Keys -contains 'Model') -and ((Get-Command New-NxTopologyModel).Parameters.Keys -contains 'CoreEntries'))
     Assert-Nx 'process application functions expose -WhatIf' (((Get-Command Set-NxProcessCpuSets).Parameters.Keys -contains 'WhatIf') -and ((Get-Command Set-NxProcessAffinity).Parameters.Keys -contains 'WhatIf') -and ((Get-Command Set-NxProcessPriority).Parameters.Keys -contains 'WhatIf'))
     Assert-Nx 'registry text documents no performance outcomes' (-not ((Get-Content (Join-Path $repo 'registry\NX19.json') -Raw -Encoding UTF8) -match $perfPattern))
+
+    # -----------------------------------------------------------------------
+    # 16. Phase C: NX19-005 must not emit the literal '<game>.exe' placeholder.
+    #     A runtime target has to come from the caller; a registry literal would
+    #     be written into any consumer of the declaration.
+    # -----------------------------------------------------------------------
+    $nx19Reg = Get-Content (Join-Path $repo 'registry\NX19.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    $t005 = @($nx19Reg.tweaks | Where-Object { $_.id -eq 'NX19-005' })[0]
+    $p005 = @(@($t005.apply.actions)[0].parameters)[0]
+    $proc005 = [string]$p005.processName
+    # A missing literal is only safe when the entry explicitly says the operator
+    # supplies the target at runtime; "no <...> token" alone is vacuous for ''.
+    $docs005 = (@($t005.description, $t005.objective, $t005.technicalExplanation, $t005.proposedState, ($t005.sideEffects -join ' ')) -join ' ')
+    $operatorSupplied = $docs005 -match '(?i)runtime[- ]selected|operator[- ]supplied|supplied at runtime|caller[- ]supplied'
+    $nonEmptyTarget = -not [string]::IsNullOrWhiteSpace($proc005) -and $proc005 -notmatch '<[^>]+>' -and $proc005 -notmatch '(?i)runtime-selected'
+    Assert-Nx 'NX19-005 target is non-empty or explicitly operator-supplied' ($nonEmptyTarget -or $operatorSupplied) ("processName='$proc005' operatorSupplied=$operatorSupplied")
+    # The engine refuses such a literal with a reason and never resolves a target.
+    $refusal = Set-NxProcessPriority -ProcessName '<game>.exe' -PriorityClass AboveNormal -WhatIf
+    Assert-Nx 'NX19-005 refuses the placeholder before any process lookup' ($refusal.refused -eq $true -and $refusal.reason -match '(?i)placeholder' -and @($refusal.processes).Count -eq 0)
 }
 finally {
     if (Test-Path -LiteralPath $tmpJournal) { Remove-Item -LiteralPath $tmpJournal -Recurse -Force -ErrorAction SilentlyContinue }
 }
 
-Write-Output ("RESULT: " + $(if ($script:fail -eq 0) { 'PASSED' } else { 'FAILED' }) + " - $script:pass passed, $script:fail failed")
+Write-Output ("RESULT: " + $(if ($script:fail -eq 0) { 'PASSED' } else { 'FAILED' }) + " - $script:pass passed, $script:fail failed ($script:pending pending)")
 if ($script:fail -gt 0) { exit 1 }
 exit 0

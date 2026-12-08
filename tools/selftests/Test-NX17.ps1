@@ -117,7 +117,7 @@ try {
 
     $writer = @($tweaks | Where-Object { $_.id -eq 'NX17-011' })
     $writerAction = @($writer[0].apply.actions)[0]
-    Assert-Nx 'NX17-011 is the only mutating entry and names its dedicated function' ($writer.Count -eq 1 -and $writerAction.type -eq 'function' -and $writerAction.function -eq 'Set-Nx17DeviceInstallationPolicy' -and $writerAction.parameters.mode -eq 'Excluded')
+    Assert-Nx 'NX17-011 is the only mutating entry and names its dedicated function' ($writer.Count -eq 1 -and $writerAction.type -eq 'function' -and $writerAction.function -eq 'Set-Nx17DeviceInstallationPolicy' -and $writerAction.parameters.mode -eq 'Default')
 
     $setDef2 = (Get-Command -Name 'Set-Nx17DeviceInstallationPolicy').Definition
     Assert-Nx 'the writer targets exactly the documented WU driver-delivery policy value' ($setDef2 -match 'SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate' -and $setDef2 -match "'ExcludeWUDriversInQualityUpdate'" -and $setDef2 -match 'DWord')

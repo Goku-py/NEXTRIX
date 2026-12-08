@@ -291,6 +291,19 @@ $nx08_006 = @($nx08Reg.tweaks | Where-Object { $_.id -eq 'NX08-006' })[0]
 $nx08_rw = [string](@($nx08_006.apply.actions)[0].parameters.remoteWake)
 Assert-Nx 'value contract: NX08-006 remoteWake = Enabled' ($nx08_rw -eq 'Enabled') $nx08_rw
 
+# Value contract (A4): NX08-008 declaration is queueSize = 100 (v2), not just
+# the function's accepted range. Parameters may be an object or its literal.
+$nx08_008 = @($nx08Reg.tweaks | Where-Object { $_.id -eq 'NX08-008' })[0]
+$nx08_008_p = @($nx08_008.apply.actions)[0].parameters
+$nx08_008_q = $null
+if ($nx08_008_p -is [string]) {
+    if ($nx08_008_p -match '(?i)queueSize\s*=\s*(\d+)') { $nx08_008_q = [int]$Matches[1] }
+} elseif ($null -ne $nx08_008_p -and $null -ne $nx08_008_p.PSObject.Properties['queueSize']) {
+    $nx08_008_q = [int]$nx08_008_p.queueSize
+}
+Assert-Nx 'value contract: NX08-008 queueSize = 100' ($nx08_008_q -eq 100) ("queueSize=$nx08_008_q raw=$nx08_008_p")
+Assert-Nx 'value contract: NX08-008 declaration is version 2' ([int]$nx08_008.version -eq 2) ("version=$($nx08_008.version)")
+
 Write-Output ("RESULT: " + $(if ($script:fail -eq 0) { 'PASSED' } else { 'FAILED' }) + " - $script:pass passed, $script:fail failed")
 if ($script:fail -gt 0) { exit 1 }
 exit 0

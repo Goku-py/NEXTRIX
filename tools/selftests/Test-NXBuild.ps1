@@ -11,7 +11,7 @@
     Contract asserted (P0-2 correction honoured):
       1. the MUTATING laptop form-factor set is exactly NX09-005 + NX09-010;
       2. read-only diagnostics NX09-011 / NX09-015 / NX10-007 stay laptop-available
-         and NX04-008 is left unchanged (not asserted removed);
+         and NX04-008 is ungated (read-only report emitted for both profiles);
       3. each of the six banned ids (NX06-012, NX07-002, NX07-012, NX07-015,
          NX08-006, NX09-004) fails generation when injected into the map;
       4. UI page/option/label/description limits hold;
@@ -27,12 +27,22 @@ param()
 $ErrorActionPreference = 'Stop'
 $repo = Join-Path $PSScriptRoot '..\..'
 $generator = Join-Path $repo 'tools\Invoke-NxBuild.ps1'
-$version = '0.10.2'
+$version = '0.11.0'
 
-$pass = 0; $fail = 0
+# Core engine functions (journal + registry writer) for the HKCU guard probes
+# below. Loading them defines functions only; no mutation happens at load.
+$core = Join-Path $repo 'src\nxcore'
+. (Join-Path $core 'NxJournal.ps1')
+. (Join-Path $core 'NxApply.ps1')
+
+$pass = 0; $fail = 0; $pending = 0
 function Assert-Nx([string]$Name, [bool]$Condition, [string]$Detail = '') {
     if ($Condition) { $script:pass++; Write-Output ("PASS: $Name") }
     else { $script:fail++; Write-Output ("FAIL: $Name $Detail") }
+}
+function Assert-NxPending([string]$Name, [bool]$Landed, [string]$Detail = '') {
+    if ($Landed) { $script:pass++; Write-Output ("PASS: $Name") }
+    else { $script:pending++; Write-Output ("PENDING: $Name - Phase C fix not landed ($Detail)") }
 }
 function Test-NxSetEqual([string[]]$A, [string[]]$B) {
     return ((($A | Sort-Object) -join ',') -eq (($B | Sort-Object) -join ','))
@@ -165,7 +175,7 @@ try {
     Assert-Nx 'P0-2: NX09-011 diagnostic still available to laptops' ($ff['NX09-011'] -eq 'ff-laptop') ([string]$ff['NX09-011'])
     Assert-Nx 'P0-2: NX09-015 diagnostic still available to laptops' ($ff['NX09-015'] -eq 'ff-laptop') ([string]$ff['NX09-015'])
     Assert-Nx 'P0-2: NX10-007 diagnostic still available to laptops' ($ff['NX10-007'] -eq 'ff-laptop') ([string]$ff['NX10-007'])
-    Assert-Nx 'P0-2: NX04-008 left unchanged (still laptop)' ($ff['NX04-008'] -eq 'ff-laptop') ([string]$ff['NX04-008'])
+    Assert-Nx 'P0-2: NX04-008 ungated (read-only report, both profiles)' (-not $ff.ContainsKey('NX04-008') -or [string]$ff['NX04-008'] -ne 'ff-laptop') ([string]$ff['NX04-008'])
     $banned = @('NX06-012', 'NX07-002', 'NX07-012', 'NX07-015', 'NX08-006', 'NX09-004')
     $presentBanned = @($banned | Where-Object { $ff.ContainsKey($_) -and $ff[$_] -eq 'ff-laptop' })
     Assert-Nx 'P0-2: no banned mutating id in the laptop map' ($presentBanned.Count -eq 0) ($presentBanned -join ',')
@@ -277,7 +287,7 @@ try {
             $ovAction.parameters | Add-Member -NotePropertyName $ov.key -NotePropertyValue $ov.value -Force
             $ovDoc | ConvertTo-Json -Depth 40 | Set-Content -LiteralPath $ovPath -Encoding UTF8
             $r = Invoke-NxGenerator $generator $ovReg (Join-Path $tmpRoot ("ovout-" + $ov.key))
-            Assert-Nx ("journal identity: $($ov.key) override fails generation") ($r.exit -ne 0 -and $r.text -match 'may not override the journal root|journalRoot') ("exit=$($r.exit)")
+            Assert-Nx ("journal identity: $($ov.key) override fails generation") ($r.exit -ne 0 -and $r.text -match 'may not override the journal root|journalRoot') ("exit=$($r.exit) :: " + ((@($r.text -split "`r?`n") | Where-Object { $_ -match '(?i)journal|ERROR|UI:' } | Select-Object -First 2) -join ' '))
         }
     } else {
         Assert-Nx 'journal identity: journalRoot override fails generation' $false 'NX13-015 absent from registry (backend pending)'
@@ -377,12 +387,168 @@ try {
     } else {
         Write-Output 'SKIP: generator task guard not exercised - NX13-001 not found for the synthetic task target'
     }
+
+    # ------------------------------------------------------------------
+    # 9. Phase C: every declared NX13/NX15 entry must appear in the generated
+    #    category YAML (a truncated prefix drops silently).
+    # ------------------------------------------------------------------
+    foreach ($c in @(
+        @{ cat = 'NX13'; yml = (Join-Path $outA 'Configuration\Tasks\nx13.yml') },
+        @{ cat = 'NX15'; yml = (Join-Path $outA 'Configuration\Tasks\nx15.yml') }
+    )) {
+        $regFile = Join-Path $repo ('registry\' + $c.cat + '.json')
+        $declaredIds = @((Get-Content $regFile -Raw -Encoding UTF8 | ConvertFrom-Json).tweaks | ForEach-Object { [string]$_.id })
+        if (-not (Test-Path -LiteralPath $c.yml)) {
+            Assert-Nx ("$($c.cat) generated YAML contains all declared entries") $false 'generated task file missing (baseline generation failed)'
+            continue
+        }
+        $ymlText = Get-Content -LiteralPath $c.yml -Raw -Encoding UTF8
+        $missingIds = @($declaredIds | Where-Object { $ymlText -notmatch [regex]::Escape($_) })
+        Assert-Nx ("$($c.cat) generated YAML contains all declared entries") ($missingIds.Count -eq 0) ("missing=$($missingIds -join ',') of $($declaredIds.Count) declared")
+    }
+
+    # ------------------------------------------------------------------
+    # 10. Phase C: the validator rejects service entries whose declared
+    #     serviceTargets are missing, placeholder or never-touch.
+    #     Each fixture is an isolated single-category registry in temp.
+    # ------------------------------------------------------------------
+    $validator = Join-Path $repo 'tools\Test-NxRegistry.ps1'
+    $schemaPath = Join-Path $repo 'registry\schema.json'
+    function Invoke-NxValidator([string]$RegDir) {
+        $argv = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $validator, '-RegistryDir', $RegDir, '-SchemaPath', $schemaPath)
+        $saved = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        try { $out = & powershell.exe @argv 2>&1; $code = $LASTEXITCODE }
+        finally { $ErrorActionPreference = $saved }
+        return [pscustomobject]@{ exit = $code; text = (@($out) | Out-String) }
+    }
+    function New-NxServiceFixture([scriptblock]$Mutate) {
+        $dir = Join-Path $tmpRoot ('svcreg-' + [guid]::NewGuid().ToString('N'))
+        New-Item -Path $dir -ItemType Directory -Force | Out-Null
+        Copy-Item -LiteralPath (Join-Path $repo 'registry\NX11.json') -Destination $dir -Force
+        $file = Join-Path $dir 'NX11.json'
+        $doc = Get-Content $file -Raw -Encoding UTF8 | ConvertFrom-Json
+        # NX11-018 is itself a placeholder today; drop it so the fixture isolates
+        # exactly the rule under test.
+        $doc.tweaks = @($doc.tweaks | Where-Object { $_.id -ne 'NX11-018' })
+        & $Mutate $doc
+        $doc | ConvertTo-Json -Depth 40 | Set-Content -LiteralPath $file -Encoding UTF8
+        return $dir
+    }
+
+    $missingDir = New-NxServiceFixture {
+        param($doc)
+        $t = @($doc.tweaks | Where-Object { $_.id -eq 'NX11-008' })[0]
+        $t.PSObject.Properties.Remove('serviceTargets')
+        $t.apply.actions = @([pscustomobject]@{ type = 'service'; name = 'WSearch'; startupType = 'Manual' })
+    }
+    $rMissing = Invoke-NxValidator $missingDir
+    Assert-Nx 'validator: service action with missing serviceTargets fails' ($rMissing.exit -ne 0 -and $rMissing.text -match 'NX11-008' -and $rMissing.text -match '(?i)no target|serviceTargets') ("exit=$($rMissing.exit) :: " + ((@($rMissing.text -split "`r?`n") | Where-Object { $_ -match 'ERROR|RESULT' } | Select-Object -First 2) -join ' '))
+
+    $placeholderDir = New-NxServiceFixture {
+        param($doc)
+        $t = @($doc.tweaks | Where-Object { $_.id -eq 'NX11-008' })[0]
+        $t.serviceTargets = @('<runtime-selected third-party service>')
+        $t.apply.actions = @([pscustomobject]@{ type = 'service'; name = 'WSearch'; startupType = 'Manual' })
+    }
+    $rPlaceholder = Invoke-NxValidator $placeholderDir
+    Assert-Nx 'validator: placeholder serviceTargets fails' ($rPlaceholder.exit -ne 0 -and $rPlaceholder.text -match 'NX11-008' -and $rPlaceholder.text -match '(?i)placeholder') ("exit=$($rPlaceholder.exit) :: " + ((@($rPlaceholder.text -split "`r?`n") | Where-Object { $_ -match 'ERROR|RESULT' } | Select-Object -First 2) -join ' '))
+
+    $neverTouchDir = New-NxServiceFixture {
+        param($doc)
+        $t = @($doc.tweaks | Where-Object { $_.id -eq 'NX11-008' })[0]
+        $t.serviceTargets = @('WinDefend')
+        $t.apply.actions = @([pscustomobject]@{ type = 'service'; name = 'WinDefend'; startupType = 'Disabled' })
+    }
+    $rNeverTouch = Invoke-NxValidator $neverTouchDir
+    Assert-Nx 'validator: NX11 never-touch service target fails' ($rNeverTouch.exit -ne 0 -and $rNeverTouch.text -match '(?i)never-touch' -and $rNeverTouch.text -match 'WinDefend') ("exit=$($rNeverTouch.exit) :: " + ((@($rNeverTouch.text -split "`r?`n") | Where-Object { $_ -match 'ERROR|RESULT' } | Select-Object -First 2) -join ' '))
+
+    # Containment: an action service target outside the entry-level
+    # serviceTargets array is not a pre-capturable declaration and must fail.
+    $notContainedDir = New-NxServiceFixture {
+        param($doc)
+        $t = @($doc.tweaks | Where-Object { $_.id -eq 'NX11-008' })[0]
+        $t.serviceTargets = @('WSearch')
+        $t.apply.actions = @([pscustomobject]@{ type = 'service'; name = 'SysMain'; startupType = 'Manual' })
+    }
+    $rNotContained = Invoke-NxValidator $notContainedDir
+    Assert-Nx 'validator: action target outside serviceTargets fails' ($rNotContained.exit -ne 0 -and $rNotContained.text -match 'NX11-008' -and $rNotContained.text -match '(?i)SysMain' -and $rNotContained.text -match '(?i)not declared|outside|contain|serviceTargets') ("exit=$($rNotContained.exit) :: " + ((@($rNotContained.text -split "`r?`n") | Where-Object { $_ -match 'ERROR|RESULT' } | Select-Object -First 2) -join ' '))
+
+    # A serviceTargets array alone is not enough: the action must still name the
+    # service it reconfigures, or the pre-flight cannot capture anything.
+    $actionNoNameDir = New-NxServiceFixture {
+        param($doc)
+        $t = @($doc.tweaks | Where-Object { $_.id -eq 'NX11-008' })[0]
+        $t.serviceTargets = @('WSearch')
+        $t.apply.actions = @([pscustomobject]@{ type = 'service'; startupType = 'Manual' })
+    }
+    $rActionNoName = Invoke-NxValidator $actionNoNameDir
+    Assert-Nx "validator: service action missing 'name' fails" ($rActionNoName.exit -ne 0 -and $rActionNoName.text -match 'NX11-008' -and $rActionNoName.text -match "(?i)no '?name'?|name target|must name") ("exit=$($rActionNoName.exit) :: " + ((@($rActionNoName.text -split "`r?`n") | Where-Object { $_ -match 'ERROR|RESULT' } | Select-Object -First 2) -join ' '))
+
+    # ------------------------------------------------------------------
+    # Security hardening: HKCU apply guard. Fail-closed when the interactive
+    # owner is undetermined, aliases normalized, HKU\<other-sid> refused, and
+    # no stranded InProgress journal entry after a refusal.
+    #
+    # SAFETY: every probe below is read-only. The writer is invoked ONLY after
+    # Assert-NxHkcuHiveMatch has been proven to refuse the same path, so no HKCU
+    # key can be created even if the engine fix is absent.
+    # ------------------------------------------------------------------
+    $realIntSids = ${function:Get-NxInteractiveUserSids}
+    $currentSid = $null
+    try { $currentSid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value } catch { }
+    # The guard takes an explicit session seam, so the probes do not depend on
+    # the host's live interactive session. Never write HKCU/HKU: only assert.
+    $probeCurrentSid = if (-not [string]::IsNullOrWhiteSpace($currentSid)) { $currentSid } else { 'S-1-5-21-9999999999-9999999999-9999999999-1001' }
+    $otherSid = 'S-1-5-21-1111111111-2222222222-3333333333-1001'
+    $guardThrows = {
+        param([string]$HivePath, [string]$ProbeSid, [string[]]$TargetSids)
+        try { Assert-NxHkcuHiveMatch -Path $HivePath -CurrentSid $ProbeSid -TargetSids $TargetSids; return $false } catch { return $true }
+    }
+    try {
+        # (a) Interactive owner cannot be determined -> fail closed.
+        $undeterminedThrew = & $guardThrows 'HKCU:\Software\NEXTRIX-SelfTest' $probeCurrentSid @()
+        Assert-Nx 'HKCU guard: fails closed when the interactive owner is undetermined' $undeterminedThrew ("threw=$undeterminedThrew")
+
+        # (b) HKCU aliases are normalized before the guard decides.
+        $aliasThrew = & $guardThrows 'HKEY_CURRENT_USER\Software\NEXTRIX-SelfTest' $probeCurrentSid @($otherSid)
+        $shortThrew = & $guardThrows 'HKCU:\Software\NEXTRIX-SelfTest' $probeCurrentSid @($otherSid)
+        Assert-Nx 'HKCU guard: HKEY_CURRENT_USER alias is normalized and refused' ($aliasThrew -and $shortThrew) ("aliasThrew=$aliasThrew shortThrew=$shortThrew")
+
+        # (c) HKU\<other-sid> is refused (never into another user's hive).
+        $hkuOtherThrew = & $guardThrows ('HKU:\' + $otherSid + '\Software\NEXTRIX-SelfTest') $probeCurrentSid @($probeCurrentSid)
+        Assert-Nx 'HKCU guard: HKU\<other-sid> is refused' $hkuOtherThrew ("threw=$hkuOtherThrew")
+
+        # (d) An HKCU refusal must not leave a stranded InProgress apply entry.
+        # The writer has no seam, so drive its real guard with a synthetic session.
+        $script:nxHkcuFakeSids = @($otherSid)
+        Set-Item -Path Function:\Get-NxInteractiveUserSids -Value { return @($script:nxHkcuFakeSids) }
+        $hkcuTestPath = 'HKCU:\Software\NEXTRIX-SelfTest'
+        $guardRefuses = $false
+        try { Assert-NxHkcuHiveMatch -Path $hkcuTestPath } catch { $guardRefuses = $true }
+        if ($guardRefuses) {
+            $hkcuJournal = Join-Path $tmpRoot 'hkcu-journal'
+            Initialize-NxJournal -Path $hkcuJournal | Out-Null
+            $writerResult = $null
+            try { $writerResult = Invoke-NxRegistryTweak -Path $hkcuTestPath -Name 'Value' -Kind DWord -Data '1' -TweakId 'NXSELFTEST-HKCU' -JournalRoot $hkcuJournal -Approved }
+            catch { $writerResult = [pscustomobject]@{ failed = $true; reason = [string]$_.Exception.Message } }
+            $hkcuEntries = @((Read-NxJournal -Path $hkcuJournal).entries)
+            $stranded = @($hkcuEntries | Where-Object { $_.tweakId -eq 'NXSELFTEST-HKCU' -and $_.operation -eq 'apply' -and $_.result -eq 'InProgress' })
+            $refused = ([bool]$writerResult.failed) -or ([string]$writerResult.reason -match '(?i)HKCU|hive')
+            Assert-Nx 'HKCU guard: a refusal leaves no stranded InProgress apply entry' ($stranded.Count -eq 0 -and $refused) ("stranded=$($stranded.Count) refused=$refused reason=$($writerResult.reason)")
+        } else {
+            Assert-Nx 'HKCU guard: a refusal leaves no stranded InProgress apply entry' $false 'guard did not refuse; writer not invoked to avoid an HKCU write'
+        }
+    } finally {
+        Set-Item -Path Function:\Get-NxInteractiveUserSids -Value $realIntSids
+        Remove-Variable -Name nxHkcuFakeSids -Scope Script -ErrorAction SilentlyContinue
+    }
 }
 finally {
     if (Test-Path -LiteralPath $tmpRoot) { Remove-Item -LiteralPath $tmpRoot -Recurse -Force -ErrorAction SilentlyContinue }
 }
 
 Write-Output ''
-Write-Output ("RESULT: $pass passed, $fail failed")
+Write-Output ("RESULT: $pass passed, $fail failed ($pending pending)")
 if ($fail -gt 0) { exit 1 }
 exit 0
