@@ -2,6 +2,17 @@
 
 All notable changes to the NEXTRIX repository. Dates are ISO. Statuses follow the verification ladder in `TWEAK_CLASSIFICATION.md`.
 
+## 2026-12-08 - v0.11.1-beta (Unreleased)
+
+Phase D P2 catalogue hygiene on top of the v0.11.0-beta working tree. Labels and metadata only; no apply logic or performance claim changed. **No live AME Wizard load, hardware apply/rollback, real restore-point test or GitHub Actions run was performed for this build.**
+
+- **No-op entries labelled and preset-excluded.** `NX01-007`, `NX02-001`, `NX03-002/003/008/009`, `NX05-009`, `NX06-002/003`, `NX08-002` and `NX14-003/004/008` now say "verification/default assertion; no performance claim" and carry `presetExcluded: true`.
+- **Deprecated entries labelled and preset-excluded.** `NX05-002/007/008/010` and `NX06-008/009` say "NOT RECOMMENDED — …" and are preset-excluded; IDs are retained until v0.12.0.
+- **Read-only entries marked irreversible.** `NX17-004`, `NX04-005` and `NX20-001..011` are `reversible:false` with "Read-only; no state change".
+- **Status alignment.** `NX17-004` is `Implemented` (matches the code). Registry remains **286 entries**: 245 SyntaxValidated / 40 Defined / 1 Implemented.
+- **Text corrections.** `NX13-005` records the Home-edition caveat (Policy CSP editions row omits Home; the value is still written/verified as configuration); the `Get-NxGameFsoState` prose is corrected.
+- **Verification (2026-12-08, working tree).** Registry validator: `286 tweak(s)`, 0 errors, 0 warnings. P2-affected suites green: `NX01` 18/0, `NX02` 14/0, `NX03` 75/0, `NX04` 18/0, `NX05` 34/0, `NX07` 77/0, `NX08` 59/0, `NX14` 153/0, `NX17` 44/0, `NX20` 74/0, `NXBuild` 60/0. `Test-NX06` remains the documented non-admin **false red** (Delivery Optimization cache access denied), not a regression. **Not run:** GitHub Actions, a live AME Wizard load, apply/rollback on hardware, and a real restore-point/protection test. Records must not describe this build as load-tested.
+
 ## 2026-12-08 - v0.11.0-beta (Unreleased)
 
 Phase C catalogue/emission corrections on top of commit `a52a06a` (tag `v0.10.3-beta`). Values and claims below match the working-tree registry, generator and engine. **No live AME Wizard load, hardware apply/rollback or real restore-point test was run for this build**, so it stays beta and unverified. Counts are unchanged: **286 registry entries**, 5 wizard pages (4 checkbox pages) with **14 checkboxes** plus 2 form-factor options, 24 generated files plus `playbook.png`, 28 engine manifest pins.

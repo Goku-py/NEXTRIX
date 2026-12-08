@@ -13,13 +13,15 @@
 
 Residual work is tracked in items 22, 23, 26–31 below; none of the P0 fixes has live AME or hardware evidence yet.
 
-**Phase C status (2026-12-08):** the P1 value and claim corrections in `AUDIT_REPORT_2026-12-06.md` §3 are implemented in the v0.11.0-beta working tree (value fixes, `NX02-003` evidence correction, `NX01-009` report-only, catalogue relabels, emission/`serviceTargets`/HKCU changes), together with the security hardening, the matrix regeneration and the committed-playbook CI gate. The P2 no-op labels and structural gaps there remain unstarted.
+**Phase C status (2026-12-08):** the P1 value and claim corrections in `AUDIT_REPORT_2026-12-06.md` §3 are implemented in the v0.11.0-beta working tree (value fixes, `NX02-003` evidence correction, `NX01-009` report-only, catalogue relabels, emission/`serviceTargets`/HKCU changes), together with the security hardening, the matrix regeneration and the committed-playbook CI gate.
+
+**Phase D P2 status (2026-12-08):** the no-op/deprecated/read-only hygiene pass is implemented in the same working tree: no-op entries carry "verification/default assertion; no performance claim" and are preset-excluded; deprecated entries carry "NOT RECOMMENDED" and are preset-excluded; `NX17-004` is `Implemented`, and `NX17-004`/`NX04-005`/`NX20-001..011` are `reversible:false` with "Read-only; no state change". Matrices were re-exported (286 entries, 110 edges, 116 rows, 4 layers, 12 conflict pairs, 5 groups) and the generated playbook is byte-identical. The structural gaps (gaming/GPU pages, debloat, NX19 apply, composition functions, `captureTargets`) remain unstarted, and the live-proof gaps below stay open.
 
 ---
 
 ## A. NEXTRIX current limitations (truthful status)
 
-1. **Phases 0–5 delivered (v0.6.0)**: all 20 categories + NX18 implemented; the registry holds **286 entries** (246 SyntaxValidated, 40 Defined — each with a stated reason); **22 bounded self-test runs** (20 category suites + `Test-NXBuild` + journal); playbook generator and bounded test runner in place. **Owner hardware validation (the only promotion path beyond ConfigurationValidated) has not been performed — by design, owner-only.**
+1. **Phases 0–5 delivered (v0.6.0)**: all 20 categories + NX18 implemented; the registry holds **286 entries** (245 SyntaxValidated, 40 Defined — each with a stated reason — and 1 Implemented (`NX17-004`)); **22 bounded self-test runs** (20 category suites + `Test-NXBuild` + journal); playbook generator and bounded test runner in place. **Owner hardware validation (the only promotion path beyond ConfigurationValidated) has not been performed — by design, owner-only.**
 2. **All evidence is desk-level.** E0/E1 only across the catalogue; zero performance claims anywhere in the repository. E2+ requires the owner's physical testing (workflow defined in `TWEAK_RESEARCH.md` §15).
 3. **Engine platform carries documented limitations** (owner-accepted in ADR-006): AME Beta v0.8.4 has no standardized playbook uninstall; it is unsigned and its official instructions require Defender exclusions; verification status is discretionary and NEXTRIX will ship unverified. Compensations are binding (journal-only rollback, `UseKernelDriver: false`, no security-neutralization requirements, disclosed trust posture, pinned wizard version, hash-pinned artifacts).
 4. **Wizard EULA text is unpublished** (PD-2 residual) — user-facing docs must state this rather than assert unknown terms.

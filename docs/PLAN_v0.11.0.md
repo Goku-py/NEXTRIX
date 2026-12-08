@@ -1,6 +1,6 @@
 # NEXTRIX v0.10.2 / v0.11.0 - Detailed Fix & Improvement Plan
 
-**Status:** proposed, not started — **partially superseded 2026-12-08 (Phase B-I + B-II + C):** the workstream-A safety fixes are implemented (P0-1 permission split and P0-2 laptop map/values in Phase B-I; P0-3 activation and the P0-4 pre-flight gate in Phase B-II; the A4 P1 values and claim corrections in Phase C). **Phase C is implemented in the working tree and targets v0.11.0-beta.** The shipped A3 implementation activates by default with a verified High Performance fallback and only-if-ours rollback, rather than the optional `-Activate` switch sketched below. The gaming-page workstream (B), the no-op labelling (C1) and the structural debloat (C4) remain unstarted. Baseline counts in this plan (4 pages / 10 checkboxes / 282 entries) are superseded by the shipped **5 pages / 14 checkboxes / 286 entries**.
+**Status:** proposed, not started — **partially superseded 2026-12-08 (Phase B-I + B-II + C + D P2):** the workstream-A safety fixes are implemented (P0-1 permission split and P0-2 laptop map/values in Phase B-I; P0-3 activation and the P0-4 pre-flight gate in Phase B-II; the A4 P1 values and claim corrections in Phase C). **Phase C and the Phase D P2 hygiene pass are implemented in the working tree and target v0.11.0-beta.** The shipped A3 implementation activates by default with a verified High Performance fallback and only-if-ours rollback, rather than the optional `-Activate` switch sketched below. The gaming-page workstream (B) and the structural debloat (C4) remain unstarted; the no-op/deprecated labelling (C1/C2) is implemented. Baseline counts in this plan (4 pages / 10 checkboxes / 282 entries) are superseded by the shipped **5 pages / 14 checkboxes / 286 entries**.
 **Source:** [AUDIT_REPORT_2026-12-06.md](AUDIT_REPORT_2026-12-06.md)  
 **Scope:** safety fixes, value corrections, wizard surface improvements, validation and release.  
 **Recommended release split:** v0.10.2 = safety hotfix (P0 + P1 values, no new page); v0.11.0 = Gaming & Performance page + catalogue hygiene.
@@ -18,10 +18,11 @@
 | Security hardening (HKCU fail-closed/headless/`HKU` refusal, NX09 reparse refusal + touched planes, NX06 locale/BITS) | **Implemented in Phase C** |
 | Matrix regeneration (110 edges / 116 rows / 4 layers / 12 pairs / 5 groups; 242/199/3 engine actions) and CI gate (freshness + 28 pins) | **Implemented in Phase C** |
 | B gaming page | Not started |
-| C1 no-op labelling | Not started |
+| C1 no-op labelling | **Implemented (Phase D P2)** — no-op entries labelled "verification/default assertion; no performance claim" and preset-excluded |
+| C2 deprecated-entry labelling | **Implemented (Phase C/D)** — "NOT RECOMMENDED" and preset-excluded; IDs retained until v0.12.0 |
 | C4 structural debloat / NX12 / NX19 implementation / composition functions | Not started |
 
-Validation for Phase C: validator 286/0/0; generator 24 files / 0 errors / **8 warnings**; full gate **22 bounded runs, 21 PASS + 1 known non-admin `Test-NX06`**; focused NXBuild 60/0, NX09 129/0, NX11 76/0, NX04 17/0, NX01 17/0, NX02 13/0, NX19 151/0. GitHub Actions, an AME load and hardware apply/rollback were **not** run. The unchecked boxes in §9 remain the release gate and are not evidence of completion.
+Validation for Phase C: validator 286/0/0; generator 24 files / 0 errors / **8 warnings**; full gate **22 bounded runs, 21 PASS + 1 known non-admin `Test-NX06`**; focused NXBuild 60/0, NX09 129/0, NX11 76/0, NX04 17/0, NX01 17/0, NX02 13/0, NX19 151/0. For Phase D P2: validator 286/0/0, generator dry run 0 errors / 8 warnings, a temp-generation byte-comparison matched all 25 committed playbook files, and the matrix export reported 286 entries / 110 edges / 116 rows / 4 layers / 12 conflict pairs / 5 groups. GitHub Actions, an AME load and hardware apply/rollback were **not** run. The unchecked boxes in §9 remain the release gate and are not evidence of completion.
 
 ---
 
@@ -332,6 +333,8 @@ Options:
 
 ### C1. No-op entries
 
+**Status 2026-12-08 (Phase D P2): implemented.** Every listed entry now says "verification/default assertion; no performance claim" and is `presetExcluded: true`. `NX08-002` is E0 and `NX08-004` is E1; IDs are retained until v0.12.0.
+
 For NX03-002, NX03-003, NX03-008, NX03-009, NX08-002, NX05-009, NX06-002, NX06-003, NX01-007, NX02-001, NX14-003, NX14-004, NX14-008:
 
 - Update descriptions to "verification/default assertion; no performance claim".
@@ -340,6 +343,8 @@ For NX03-002, NX03-003, NX03-008, NX03-009, NX08-002, NX05-009, NX06-002, NX06-0
 - Keep them out of presets/profiles where they add no value.
 
 ### C2. Deprecate harmful/legacy entries
+
+**Status 2026-12-08 (Phase D P2): implemented.** The listed entries say "NOT RECOMMENDED" and are `presetExcluded: true`; IDs remain until v0.12.0.
 
 - NX05-007, NX05-008, NX05-010, NX05-002, NX06-008, NX06-009.
 - Mark presetExcluded: true (already true for most), add "not recommended" to descriptions, remove from profile text.

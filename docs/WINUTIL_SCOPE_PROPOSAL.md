@@ -5,7 +5,7 @@
 **Source of identifiers:** Chris Titus WinUtil release `26.11.13`, `config/tweaks.json`
 (MIT). Only the 40 `WPFTweaks*` entries are considered; `WPFToggle*`, applications,
 features and scripts outside that object are out of scope.
-**NEXTRIX snapshot:** v0.9.4 registry (282 entries, `registry/NX01..NX20.json`).
+**NEXTRIX snapshot (historical):** v0.9.4 registry (282 entries at that time, `registry/NX01..NX20.json`; the current registry holds 286 entries).
 
 The Phase 1 audit text supplied for review is not present in this session or the
 repository, so this document reconstructs the 35-entry working set and the

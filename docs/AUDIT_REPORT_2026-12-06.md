@@ -5,6 +5,13 @@
 **Method:** registry validator + static analysis of every `apply` action, function parameter and hard-coded value; cross-check of the generated YAML; review against the documented behaviour of each Windows setting.  
 **No registry changes were made for this report** — it is a findings list.
 
+**Status update 2026-12-08 (Phase D P2 hygiene, working tree):** the P2 no-op/deprecated labelling and the status/read-only corrections are implemented on top of Phase C and target **v0.11.0-beta**; this note is additive and the dated findings below stay as written.
+
+- **P2 no-ops labelled and preset-excluded.** `NX01-007`, `NX02-001`, `NX03-002/003/008/009`, `NX05-009`, `NX06-002/003`, `NX08-002` and `NX14-003/004/008` now say "verification/default assertion; no performance claim" and are `presetExcluded: true`. None is presented as a performance tweak.
+- **Deprecated entries labelled and preset-excluded.** `NX05-002/007/008/010` and `NX06-008/009` say "NOT RECOMMENDED — …" and stay preset-excluded. IDs are retained so references do not break until v0.12.0.
+- **Status/read-only corrections.** `NX17-004` is `Implemented` (matches the code); `NX17-004`, `NX04-005` and `NX20-001..011` are `reversible:false` with "Read-only; no state change". `NX08-002` is E0 and `NX08-004` is E1; `NX13-005` records the Home-edition caveat; the `Get-NxGameFsoState` prose is corrected. `playbook/Executables/nxcore-manifest.json` is refreshed and the generated playbook files are byte-identical.
+- **Evidence (2026-12-08, Phase D P2):** validator 286/0/0; generator dry run 0 errors / 8 warnings; a temp-directory generation matched all 25 committed playbook files byte-for-byte; `Export-NxMatrices.ps1` re-emitted 286 entries / 110 edges / 116 rows / 4 layers / 12 conflict pairs / 5 groups / 0 asymmetric / 0 warnings. **Not run after the P2 edits:** the full bounded suite, live AME load, hardware apply/rollback, real restore-point proof, and GitHub Actions.
+
 **Status update 2026-12-08 (Phase C hardening + CI, working tree):** additive to the Phase C block below; the dated findings stay as written.
 
 - **Security hardening landed.** `Assert-NxHkcuHiveMatch` now fails closed when the interactive owner cannot be determined, refuses an explicit `HKU\<other-sid>` path, and refuses HKCU writes in headless/session-0 contexts by design; it runs before journaling, so a refusal leaves no stranded `InProgress`. NX09 refuses reparse-point components and verifies/restores only the AC/DC planes it touched. NX06 treats a localized `S0` result as uncertainty and lets a busy `BITS` service block cleanup through the idle gate. Residual: `NX09-013`'s explicit `.pow` export still creates its caller-supplied parent without the reparse helper (`KNOWN_ISSUES.md` 30).
@@ -18,7 +25,7 @@
 - **Claims corrected.** `NX02-003` drops to E0: the `AllowGameDVR` CSP is a Windows 10-era policy and the entry no longer claims a machine-wide Windows 11 block (per-user values only; policy leg legacy/best-effort). `NX01-009` is report-only (`modificationType: none`, zero apply actions). `NX01-004` is E1; `NX03-006` and `NX04-003` are E0.
 - **P1 relabels instead of deletions.** `NX05-002/007/008/010`, `NX06-008/009` are "NOT RECOMMENDED"; `NX07-003/004/006/007/010/011/016/018` are "latency/throughput experiment", "resolver choice" or "troubleshooting", not optimizations; `NX13-011/012`, `NX15-011` carry opt-in warnings. Entries were not removed, so IDs and references stay stable until v0.12.0.
 - **Supporting changes.** Every selectable entry is emitted — wizard-mapped entries option-gated, CLI-only entries as non-executing comment blocks; `serviceTargets` is validated (concrete names, no duplicates, never-touch enforced); unresolved placeholders fail generation; `NX04-008` runs ungated for both form factors; HKCU writes are refused when the elevated user is not the interactive session owner. See `CHANGELOG.md` v0.11.0-beta.
-- **Still open from this audit:** P2 no-op labelling is not started (`NX03-002/003/008/009`, `NX08-002`, `NX05-009`, `NX06-002/003`, `NX01-007`, `NX02-001`, `NX14-003/004/008` remain as written); `NX03-005`, `NX03-007` and the `NX01-008` option-text warning are not changed; structural gaps 1, 2, 4, 5, 6 and 7 (no gaming page, no GPU page, no debloat action, NX19 plan-only, 40 `Defined` entries, three composition functions) are unstarted; `captureTargets`/scheduled-task targets are still unrepresentable; the non-admin `Test-NX06` false red and the unrun GitHub Actions job remain.
+- **Still open from this audit:** P2 no-op labelling is implemented in the Phase D working tree (see the Phase D block above); `NX03-005`, `NX03-007` and the `NX01-008` option-text warning are still unchanged; structural gaps 1, 2, 4, 5, 6 and 7 (no gaming page, no GPU page, no debloat action, NX19 plan-only, 40 `Defined` entries, three composition functions) are unstarted; `captureTargets`/scheduled-task targets are still unrepresentable; the non-admin `Test-NX06` false red and the unrun GitHub Actions job remain.
 - **Evidence (2026-12-08, Phase C):** validator `286 tweak(s)` / 0 errors / 0 warnings; generator dry run at `-Version 0.11.0` produced 24 files with 0 errors and **8 warnings**, no files written; full gate **22 bounded runs, 21 PASS + 1 known non-admin `Test-NX06`**. No live AME load, hardware apply/rollback or real restore-point test was run, and GitHub Actions has not run.
 
 **Status update 2026-12-08 (Phase B-I):** P0-1 and P0-2 are implemented and awaiting release. This note covers those two only; the dated findings below are unchanged.
@@ -31,7 +38,7 @@
 
 - **P0-3 — activation.** `NX09-002` now creates **and activates** the NEXTRIX Ultimate Performance plan (`/setactive` → re-read → verify), falls back to stock High Performance when activation cannot be verified, reports `Applied`/`Partial`/`Failed`, and activates an already-provisioned inactive plan on rerun. Rollback restores the journaled prior-active scheme, treats a verified High Performance fallback as ours, never deletes stock schemes or the active plan, and keeps a plan that existed before the session (`deleteOnRollback=false`). The wizard radio text is exactly `Desktop: activates Ultimate Performance. Laptop: USB power, lid-close.` (70).
 - **P0-4 — pre-flight gate (identified after this audit).** The pre-flight now fails an all-empty target declaration **before** any protection/checkpoint mutation, enables System Restore protection first (policy removals journaled; enablement has no automated reverse path), creates the restore point only after protection succeeds, and throws when `allComplete=false` so `errorAction: Halt` is effective. Declared targets: 13 registry paths + 3 services, 0 tasks; 18 wizard-included function actions are opaque and journal at apply time.
-- **Still open at B-II time (superseded by the Phase C status block above):** the P1/P2 findings below (P1 implemented in Phase C; P2 unchanged), `captureTargets`/scheduled-task target representation (still open), no live AME load for 0.10.3-beta, no hardware apply/rollback, no recorded CI run, and the non-admin `Test-NX06` false-red (`KNOWN_ISSUES.md` 22, 23, 26, 27).
+- **Still open at B-II time (superseded by the Phase C and Phase D status blocks above):** the P1/P2 findings below (P1 implemented in Phase C; P2 implemented in Phase D), `captureTargets`/scheduled-task target representation (still open), no live AME load for 0.10.3-beta, no hardware apply/rollback, no recorded CI run, and the non-admin `Test-NX06` false-red (`KNOWN_ISSUES.md` 22, 23, 26, 27).
 - **Evidence (2026-12-08):** validator 286/0/0; `Test-NX09` 121/0; `Test-NX16` 86/0; `Test-NXBuild` 49/0; generator 24 files/0 errors/9 warnings; manifest 28/28 hashes; full gate **18 PASS / 1 FAIL** (only the known non-admin `Test-NX06`: empty `Get-Disk`/`Get-PhysicalDisk`, Delivery Optimization cache access denied; `Test-NX08` 54/0). One transient `Test-NXBuild` child-process crash (`0xC0000005`) did not reproduce. A live AME load and hardware apply/rollback were not run.
 
 ---
@@ -176,6 +183,8 @@ These are applied to **every laptop**, independent of the checkbox page. Six of 
 
 ## 4. P2 — no-ops and placebos (stop calling them optimizations)
 
+**Status 2026-12-08 (Phase D P2): implemented.** Every row below is relabelled "verification/default assertion; no performance claim" and is preset-excluded; IDs are retained until v0.12.0. The table stays as the audit-time finding and no row is claimed as a performance change.
+
 These write the OS default or a value that is behaviourally identical. They are not harmful, but they inflate the “tweaked” count and create false confidence.
 
 | ID | Current | Why it is effectively a no-op |
@@ -194,7 +203,7 @@ These write the OS default or a value that is behaviourally identical. They are 
 | NX14-004 | SmartScreen **Warn** | Default |
 | NX14-008 | Memory Integrity **Enable** | Usually already enabled on clean Windows 11; this is a security assertion, not a performance tweak |
 
-**Recommendation:** keep these as read-only verification/report entries, or remove them from the “performance” narrative. Do not count them toward an FPS/resource claim.
+**Recommendation (implemented in Phase D P2):** keep these as read-only verification/report entries, or remove them from the “performance” narrative. Do not count them toward an FPS/resource claim. In this build they remain selectable CLI entries but are labelled and preset-excluded; deletion is deferred to v0.12.0.
 
 ---
 
@@ -267,13 +276,13 @@ This still will not reach “mid-high” on its own; it removes overhead and let
 3. **P0-3:** activate the created Ultimate plan (journal prior active GUID) or relabel Desktop.
 4. **P1 values:** NX03-001 → 10 AC; NX08-008 → 100/remove; NX11-009 → Manual; NX11-008 → Automatic; NX05-007/008 → 0/remove; NX05-004 → enabled; NX05-002 → system-managed; NX15-006 → 0; NX09-006/007 → 600/1800; NX17-011 → Default; NX07-016 → DHCP; NX01-013 → remove/configurable.
 5. **P1 network removals:** NX07-003/004/006/007/010/011/018 stay CLI-only/troubleshooting, not “performance”.
-6. **P2:** relabel the no-op entries as verification/report; stop counting them as tweaks.
+6. **P2:** relabel the no-op entries as verification/report; stop counting them as tweaks. **Done in Phase D P2** (labels + preset exclusion; IDs retained until v0.12.0).
 7. **Structural:** add the Gaming & Performance page (Game DVR, HAGS, VRR/windowed, active plan); add Edge background/startup + WER as safe resource options; consider a safe default selection.
 8. **Regenerate + re-run:** validator, generator, tests, package, APBX; re-audit the new wizard surface for the 3-options-with-TopLine rule.
 
 ---
 
-## Appendix — registry statistics
+## Appendix — registry statistics at audit time (2026-12-06, 282 entries; current counts are in `OWNER_HANDOVER.md`, `KNOWN_ISSUES.md` item 1 and the generated matrices)
 
 | Metric | Value |
 |---|---|

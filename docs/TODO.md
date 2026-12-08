@@ -2,11 +2,12 @@
 
 **Living tracking document.** Statuses are updated by the coordinator only, after each workstream's evidence is verified. Wave completion gates: full-registry validator run, syntax check of all modules, independent review of the wave, integration commit, version release with short notes (ADR-007).
 
-## Current state (2026-12-08, v0.11.0-beta working tree)
+## Current state (2026-12-08, v0.11.1-beta docs; playbook 0.11.0)
 
-- Registry **286 entries / 20 files**; playbook **0.11.0**, 5 pages / 14 checkboxes, 24 generated files + `playbook.png`; **28/28 manifest pins, 0 mismatches**.
-- Bounded gate: **22 runs** (20 category suites + `Test-NXBuild` + journal) → **21 PASS + 1 known non-admin `Test-NX06`** (Delivery Optimization cache access; run elevated for a true green).
+- Registry **286 entries / 20 files** (**245 SyntaxValidated / 40 Defined / 1 Implemented** (`NX17-004`)); playbook **0.11.0**, 5 pages / 14 checkboxes, 24 generated files + `playbook.png`; **28/28 manifest pins, 0 mismatches**.
+- Bounded gate: **22 runs** (20 category suites + `Test-NXBuild` + journal) → **21 PASS + 1 known non-admin `Test-NX06`** (Delivery Optimization cache access; run elevated for a true green). The full 22-run gate was **not re-run** after the P2 label edits; the P2-affected suites were verified individually (all green except the same NX06 false red).
 - Generator: 0 errors / **8 warnings** (5 NX18→NX19 ordering + 3 missing NX02 functions). Matrix export: 110 edges, 116 rows, 4 layers, 12 pairs, 5 groups, 242 engine-action entries / 199 distinct / 3 missing.
+- **P2 hygiene (C1/C2) DONE:** no-op entries labelled "verification/default assertion; no performance claim" and preset-excluded; deprecated entries "NOT RECOMMENDED" and preset-excluded; read-only `NX17-004`/`NX04-005`/`NX20-001..011` marked `reversible:false` ("Read-only; no state change"); `NX17-004` status aligned to `Implemented`. P2-affected suites green except the documented non-admin `Test-NX06` false red.
 - CI `.github/workflows/verify.yml` covers validator, determinism, committed-playbook freshness and 28 pins; local negatives passed, GitHub Actions has not run. No live AME/hardware/restore-point proof.
 
 ## Standing rules (every workstream, every agent)
@@ -78,7 +79,7 @@ Gate 4 result (2026-11-23): **PASSED at the time** (the suite count and registry
 | 5.1 | MANUAL_TESTING_GUIDE.md - **DONE** | 286 per-tweak sheets (0 missing/duplicate IDs), 33 code blocks parsed, evidence templates + performance appendix |
 | 5.2 | Matrix tooling + docs - **DONE** | `tools/Export-NxMatrices.ps1` → `DEPENDENCY_MATRIX.md` (110 edges, 4 topo layers, 116 rows, cycle PASS) + `CONFLICT_MATRIX.md` (12 symmetric pairs, 5 groups, curated hazards); regenerated 2026-12-08; 242 engine-action entries / 199 distinct / 3 missing |
 | 5.3 | HARDWARE_COMPATIBILITY.md + WINDOWS_COMPATIBILITY.md — **DONE** | generated from registry + engine sources (168 hardware rows, 95 Windows rows); resolver gates for excludedHardware/builds.excluded/edition/arch added and live-verified |
-| 5.4 | Catalogue status sync - **DONE** | counts synced to registry truth at the time (later 286 entries; 246 SyntaxValidated / 40 Defined); NX07 reversible fields + validator nested check |
+| 5.4 | Catalogue status sync - **DONE** | counts synced to registry truth at the time (historical: 286 entries; 246 SyntaxValidated / 40 Defined then; current 245 / 40 / 1); NX07 reversible fields + validator nested check |
 | 5.5 | Owner handover report - **DONE** | `OWNER_HANDOVER.md` (implemented / not implemented / unresolved research / risks / testing instructions / future priorities) |
 
 Gate 5 result (2026-11-23): **PASSED at the time** (the suite count and registry total recorded then are superseded by the current 22-run / 286-entry gate above); package staged (28/28 manifest hashes matched); docs complete including the testing guide and the owner handover. Released as **v0.7.0-rc**. **Phases 0-6 complete - owner hardware validation is the remaining, owner-only step.**
