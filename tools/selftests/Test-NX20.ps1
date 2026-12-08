@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 #Requires -Version 5.1
 <#
     Test-NX20.ps1 - NX20 (Hardware & Driver Management) category self-test.

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 #Requires -Version 5.1
 <#
     NX20.ps1 - Hardware & Driver Management report functions

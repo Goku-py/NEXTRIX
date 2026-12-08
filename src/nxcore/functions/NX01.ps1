@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 #Requires -Version 5.1
 <#
     NX01.ps1 - NEXTRIX Windows Foundation category functions (NX01-008, NX01-009 read-only

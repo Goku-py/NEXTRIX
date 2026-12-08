@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 #Requires -Version 5.1
 <#
     NX02.ps1 - NEXTRIX Gaming & Esports category functions (workstream W1-D).

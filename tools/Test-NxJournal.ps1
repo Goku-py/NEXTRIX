@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 #Requires -Version 5.1
 <#
     Test-NxJournal.ps1 - NxCore journal self-test.

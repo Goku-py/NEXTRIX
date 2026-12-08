@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 #Requires -Version 5.1
 <#
     NX12.ps1 - NEXTRIX Windows Debloating category functions.

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 #Requires -Version 5.1
 <#
     NX03.ps1 - NEXTRIX CPU & Processor Configuration (category NX03, entries NX03-001..013).

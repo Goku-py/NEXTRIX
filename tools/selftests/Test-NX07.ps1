@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 #Requires -Version 5.1
 <#
     Test-NX07.ps1 - NX07 Network Optimization self-test.

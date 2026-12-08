@@ -8,170 +8,170 @@
     "files":  [
                   {
                       "source":  "src/nxcore/functions/NX20.ps1",
-                      "sha256":  "19f8fc3de0df208c8234508d5a69574c18a7dfb757296b75a99377485365b6ff",
-                      "bytes":  94156,
+                      "sha256":  "91a5fd5fd9fd93f65b3db97645497d1f9247d27c23e35d82a376d7c82f13924c",
+                      "bytes":  94187,
                       "stageTo":  "Executables/NxCore/"
                   },
                   {
                       "source":  "src/nxcore/Import-NxCore.ps1",
-                      "sha256":  "033acea6c7c7ee7cc86bdc4f1f7c8fccb406b11a81780a6ae1e8855837d904fc",
-                      "bytes":  884,
+                      "sha256":  "16be103313a2139ce2922c53d00faf0e07c1f201b4eada91729e01f3ec760ec6",
+                      "bytes":  915,
                       "stageTo":  "Executables/NxCore/"
                   },
                   {
                       "source":  "src/nxcore/NxApply.ps1",
-                      "sha256":  "6b41b7af5ecbae736ee3c06bb6ef550b06ebb173b1672b478d958580b58b61e0",
-                      "bytes":  16857,
+                      "sha256":  "5d83bd90720c08e84232eb12333fec4b791242a1e6d9bdc6a6e9ed267481490e",
+                      "bytes":  16888,
                       "stageTo":  "Executables/NxCore/"
                   },
                   {
                       "source":  "src/nxcore/functions/NX19.ps1",
-                      "sha256":  "77fb2c8dc17de1e3aa9be918b53fb59739eea9245c3f1b86d748317040f35289",
-                      "bytes":  149163,
+                      "sha256":  "8c4ec3500d291e5b72eec6b9cac8525f12fefd9f342cadb3ca7ec27b140cf86c",
+                      "bytes":  149194,
                       "stageTo":  "Executables/NxCore/"
                   },
                   {
                       "source":  "src/nxcore/functions/NX15.ps1",
-                      "sha256":  "08a82338a9bf60d8538e4e441a4b47e632b4f564a27cdeba16a535ee28fde67b",
-                      "bytes":  17674,
+                      "sha256":  "36abf18fe26b47c93283a243ba194c29c9a2775b37fe85fa32ab7bf52e912ff4",
+                      "bytes":  17705,
                       "stageTo":  "Executables/NxCore/"
                   },
                   {
                       "source":  "src/nxcore/functions/NX16.ps1",
-                      "sha256":  "976d4566d10aa3f973e6b28445386bd58d29aa3c39ba22f4b4572a7450cc6c65",
-                      "bytes":  95752,
+                      "sha256":  "42065283a11220edf5ab07207f442a9dcbffb6d33e35be851f0cfbbaadfebbb1",
+                      "bytes":  95783,
                       "stageTo":  "Executables/NxCore/"
                   },
                   {
                       "source":  "src/nxcore/functions/NX17.ps1",
-                      "sha256":  "f15f08dd3079d96b9ef6f5c2a8ff61b56ea909007dc62308285e5797bbd240bb",
-                      "bytes":  63103,
+                      "sha256":  "c785f5f0163756085e5473eb6f94be8e3243190832602a6963adc94d579d0241",
+                      "bytes":  63134,
                       "stageTo":  "Executables/NxCore/"
                   },
                   {
                       "source":  "src/nxcore/NxRollback.ps1",
-                      "sha256":  "dbbf2bf3e1c5c7b357ccfde314d0e829ab0ee2bcbd9126d0a00bd97b2f434128",
-                      "bytes":  9072,
+                      "sha256":  "ae5361e445e99acff8dc5d03196123eda07afe3c6386b167d56ddb939bf0575d",
+                      "bytes":  9103,
                       "stageTo":  "Executables/NxCore/"
                   },
                   {
                       "source":  "src/nxcore/NxVerify.ps1",
-                      "sha256":  "c857ee51d62b206461e94547d575a7c77a6646202f7da9e3469e4043ec9492da",
-                      "bytes":  1706,
+                      "sha256":  "5935a7fead795ce7f2f42d7b3d7cc435495e734739150b7860e981eab413259f",
+                      "bytes":  1737,
                       "stageTo":  "Executables/NxCore/"
                   },
                   {
                       "source":  "src/nxsession/NX18.ps1",
-                      "sha256":  "94608baf2896f0f8e6e0c08e14ec27bf0e504995200a43593f70cfbe5225d65a",
-                      "bytes":  107185,
+                      "sha256":  "0a41e8a861b5289b15e4cb32e07af80e5a44919461a66ba5b0219f2aba0002b1",
+                      "bytes":  107217,
                       "stageTo":  "Executables/NxCore/"
                   },
                   {
                       "source":  "src/nxcore/NxJournal.ps1",
-                      "sha256":  "f1fe36e9c74aa3341fba32b63e666185c2a4ae16e44c67c4cef44b535da33728",
-                      "bytes":  10867,
+                      "sha256":  "b0228ac73b5b9ee81dd54b28b0f6643c2bb2a9b43774810b89ba9fe3101d9fb5",
+                      "bytes":  10898,
                       "stageTo":  "Executables/NxCore/"
                   },
                   {
                       "source":  "src/nxcore/NxBuild.ps1",
-                      "sha256":  "5de72f906c2afbee2924e3a37c0fdfdfc1869ae0e28a0d3bf10321ee1ece6774",
-                      "bytes":  4240,
+                      "sha256":  "c7001afc9de0eb90b917f854bdc4646354136e8da40d7e17ecc797330292fbc2",
+                      "bytes":  4271,
                       "stageTo":  "Executables/NxCore/"
                   },
                   {
                       "source":  "src/nxcore/NxCompat.ps1",
-                      "sha256":  "87b7f2ccc913ff33e07b1fa7bd2f20ac0ad1a8f8b104befd04677ab8bf874e5d",
-                      "bytes":  6883,
+                      "sha256":  "d67eed07e0b8c145ddf9f4de59d089f5a24f4ce2b800ba08949d768313befa8e",
+                      "bytes":  6914,
                       "stageTo":  "Executables/NxCore/"
                   },
                   {
                       "source":  "src/nxcore/NxHardware.ps1",
-                      "sha256":  "7904ab386fca6e4e6819593f327f7a04520fbe10026eeee9c52e3fbe48cef7a9",
-                      "bytes":  8860,
+                      "sha256":  "a75b530eb530a4a00b5e6123a3ae77df0ae09f6e9ec36cfe6e9a52819c8feb8e",
+                      "bytes":  8891,
                       "stageTo":  "Executables/NxCore/"
                   },
                   {
                       "source":  "src/nxcore/functions/NX05.ps1",
-                      "sha256":  "fd6db9c28aa875b6acb9fa193d999fe745f012055f9b5316bb533893b7b4d4f0",
-                      "bytes":  86626,
+                      "sha256":  "3c54cf736500dfb6c4452771307bbf08d4162a2b6cd49e451f425862cbf1399b",
+                      "bytes":  86657,
                       "stageTo":  "Executables/NxCore/"
                   },
                   {
                       "source":  "src/nxcore/functions/NX06.ps1",
-                      "sha256":  "f6a4a74f81960b57ce1067814177e4caa657fb6b533e3fdc10f59756dd573d12",
-                      "bytes":  135422,
+                      "sha256":  "aae41a22b922e4683a7bc98ed75435cfacee342f4a711559493ad9ae291614a4",
+                      "bytes":  135453,
                       "stageTo":  "Executables/NxCore/"
                   },
                   {
                       "source":  "src/nxcore/functions/NX07.ps1",
-                      "sha256":  "8b8ef3235d7a61bd9f79c000a7be0afea26dd65e984cf6ce93693aa209df1e57",
-                      "bytes":  171519,
+                      "sha256":  "2a59751d48f3e5a3a8c777d78dbc378fc46ba6bbfe546ac737cf80002eede2ff",
+                      "bytes":  171550,
                       "stageTo":  "Executables/NxCore/"
                   },
                   {
                       "source":  "src/nxcore/functions/NX04.ps1",
-                      "sha256":  "1d148c4fdf670123923556daaea838cbac3758237609fea8ae4864eacbfaa3b3",
-                      "bytes":  58851,
+                      "sha256":  "d3a87b8db020e71056afa662d26e43c04360fb81ddb3653ff1a3c1788094659d",
+                      "bytes":  58882,
                       "stageTo":  "Executables/NxCore/"
                   },
                   {
                       "source":  "src/nxcore/functions/NX01.ps1",
-                      "sha256":  "8506b3fa43504ec48bd0b3cc92a7f6298df202a03ed5e21eae66150abec65fa6",
-                      "bytes":  26253,
+                      "sha256":  "7d9229436dcee8f725004f51fc5378fda4773e919fe6637dfdcd3e3901e03b29",
+                      "bytes":  26284,
                       "stageTo":  "Executables/NxCore/"
                   },
                   {
                       "source":  "src/nxcore/functions/NX02.ps1",
-                      "sha256":  "329051266ac7833420e3369588bc5767a01aca9800cbe3ecb3fd6dc4b2655f85",
-                      "bytes":  17657,
+                      "sha256":  "65f6ed6f6e43d3ab99d3ef688a2daa0ceb6a3c2e0f4106f3bcf6c49ea41c08bf",
+                      "bytes":  17688,
                       "stageTo":  "Executables/NxCore/"
                   },
                   {
                       "source":  "src/nxcore/functions/NX03.ps1",
-                      "sha256":  "29355a9ae99b39836de1a0afb127e3f8b04d8869051bd7fbd1c63aab1a156f23",
-                      "bytes":  87722,
+                      "sha256":  "0e469f3f95f9237ce4f54a835dc9636805e5313070bfd233eb26bc64d3f6a983",
+                      "bytes":  87753,
                       "stageTo":  "Executables/NxCore/"
                   },
                   {
                       "source":  "src/nxcore/functions/NX12.ps1",
-                      "sha256":  "ce033b42125af173479842da23c0b5fa8a3e70a60fe9ee21cc4fa74ec9f549ec",
-                      "bytes":  133558,
+                      "sha256":  "8f5d5c8dcf8b94ca16fff784a53aef262fbd9f527649ec653627a40a7dcd5474",
+                      "bytes":  133589,
                       "stageTo":  "Executables/NxCore/"
                   },
                   {
                       "source":  "src/nxcore/functions/NX13.ps1",
-                      "sha256":  "2784b71ae24d2ab587cf5786ad49cc924866fe167645a220eb495a2df37012dc",
-                      "bytes":  57068,
+                      "sha256":  "0706c31f343673a3f406310424f34e7b978b7e7ce6ef78623acc871d10d6a528",
+                      "bytes":  57099,
                       "stageTo":  "Executables/NxCore/"
                   },
                   {
                       "source":  "src/nxcore/functions/NX14.ps1",
-                      "sha256":  "e7fef6c83e16a3d48688db8e39d460da7b49220aaeb5ce431e5dce842f49c32a",
-                      "bytes":  154394,
+                      "sha256":  "91d3df004b2abcc8256d85a3f5ca5e24fd0987237228f2de2a7399ec52fceaee",
+                      "bytes":  154425,
                       "stageTo":  "Executables/NxCore/"
                   },
                   {
                       "source":  "src/nxcore/functions/NX11.ps1",
-                      "sha256":  "bc51e2d9043879bca0a0759a9a0bbf7279a39efa0ec751980c8c2fa5782258d2",
-                      "bytes":  126071,
+                      "sha256":  "5b5cc982743ab2c2cbe30b00d52917b3891eb653ce348b5d51fee5bdd1840cf6",
+                      "bytes":  126102,
                       "stageTo":  "Executables/NxCore/"
                   },
                   {
                       "source":  "src/nxcore/functions/NX08.ps1",
-                      "sha256":  "5624898b9e4220cdbbc2238650e7d8b2469a9e492ff8274dbfa63b318eb2f181",
-                      "bytes":  78756,
+                      "sha256":  "6c2750522cc0d7f6e7a897aa4ca1f7664929173aa1af27ae63e3adb02b88d360",
+                      "bytes":  78787,
                       "stageTo":  "Executables/NxCore/"
                   },
                   {
                       "source":  "src/nxcore/functions/NX09.ps1",
-                      "sha256":  "0ab0eba7bb53260e3266ab9887d472a817470e16e2a9bc86800e810da890af24",
-                      "bytes":  105135,
+                      "sha256":  "141b8ae307d35b781d6bfc0b0964f21f465adae14484ed267cb2f9fdab298c41",
+                      "bytes":  105166,
                       "stageTo":  "Executables/NxCore/"
                   },
                   {
                       "source":  "src/nxcore/functions/NX10.ps1",
-                      "sha256":  "44f66fd28efda4492892ecb1357156b6e3f9da76e30e9f30ca1e9d27a3fc4815",
-                      "bytes":  94040,
+                      "sha256":  "577d89d448dc698a79b8246149c830771fb16d3b6681400888a43496cec19fe0",
+                      "bytes":  94071,
                       "stageTo":  "Executables/NxCore/"
                   }
               ],

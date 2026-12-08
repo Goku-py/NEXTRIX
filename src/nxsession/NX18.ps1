@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 #Requires -Version 5.1
 <#
     NX18.ps1 - NEXTRIX Game Session Manager (NX18-001 .. NX18-012).

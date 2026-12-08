@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 #Requires -Version 5.1
 <#
     NX08.ps1 - NEXTRIX Input & Peripherals category functions (8 entries:

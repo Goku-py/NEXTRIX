@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 #Requires -Version 5.1
 <#
     Test-NX10.ps1 - NX10 Thermal Management self-test.

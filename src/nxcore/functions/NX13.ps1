@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 #Requires -Version 5.1
 <#
     NX13.ps1 - NEXTRIX Privacy & Telemetry category functions.

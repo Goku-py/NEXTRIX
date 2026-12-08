@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 #Requires -Version 5.1
 <#
     Test-NX14.ps1 - NX14 Security Configuration self-test.

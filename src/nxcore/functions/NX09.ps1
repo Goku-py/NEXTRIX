@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 #Requires -Version 5.1
 <#
     NX09.ps1 - NEXTRIX Power Management functions (category NX09, entries NX09-001..015).

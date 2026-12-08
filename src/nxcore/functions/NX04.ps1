@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 #Requires -Version 5.1
 <#
     NX04.ps1 - GPU & Graphics category module (registry/NX04.json engine functions).

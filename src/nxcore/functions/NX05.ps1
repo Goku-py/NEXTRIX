@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 #Requires -Version 5.1
 <#
     NX05.ps1 - NEXTRIX Memory Management category functions (workstream W2-B).

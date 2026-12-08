@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 #Requires -Version 5.1
 <#
     NxRollback.ps1 - rollback engine (scopes: tweak / category / all; profile via journal filter).

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 #Requires -Version 5.1
 <#
     Test-NX06.ps1 - NX06 (Storage & Filesystem) category self-test.

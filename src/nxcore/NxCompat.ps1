@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 #Requires -Version 5.1
 <#
     NxCompat.ps1 - tweak eligibility resolver (never mutates; read-only evaluation).

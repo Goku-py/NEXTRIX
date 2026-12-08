@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 #Requires -Version 5.1
 <#
     NxVerify.ps1 - post-apply configuration verification (read-only).

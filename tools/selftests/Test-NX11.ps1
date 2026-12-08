@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 #Requires -Version 5.1
 <#
     Test-NX11.ps1 - NX11 (Background Activity & Services) category self-test.

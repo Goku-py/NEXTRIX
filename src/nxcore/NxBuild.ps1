@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 #Requires -Version 5.1
 <#
     NxBuild.ps1 - Windows build / edition / capability detection (read-only).

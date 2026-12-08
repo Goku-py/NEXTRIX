@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 #Requires -Version 5.1
 <#
     Test-NX03.ps1 - NX03 CPU & Processor Configuration self-test.

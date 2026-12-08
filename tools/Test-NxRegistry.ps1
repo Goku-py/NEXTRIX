@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 #Requires -Version 5.1
 <#
     Test-NxRegistry.ps1 - registry validator (static analysis; reads JSON only).

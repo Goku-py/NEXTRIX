@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 #Requires -Version 5.1
 <#
     Test-NX15.ps1 - NX15 (Visual & Interface) category self-test.

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 #Requires -Version 5.1
 <#
     Test-NX05.ps1 - NX05 Memory Management self-test (temp-only, read-only host access).

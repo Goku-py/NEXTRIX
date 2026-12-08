@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 #Requires -Version 5.1
 <#
     NX07.ps1 - NEXTRIX Network Optimization functions (category NX07, entries NX07-001..022).

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 #Requires -Version 5.1
 <#
     NxJournal.ps1 - NEXTRIX State Journal (sole rollback authority, ADR-006).

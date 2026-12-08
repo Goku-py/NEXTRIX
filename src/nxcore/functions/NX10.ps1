@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 #Requires -Version 5.1
 <#
     NX10.ps1 - NEXTRIX Thermal Management functions (category NX10, entries NX10-001..008).

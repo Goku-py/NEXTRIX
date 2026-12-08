@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 # NEXTRIX NxCore loader - DOT-SOURCE THIS FILE at your own script scope:
 #
 #   . (Join-Path $PSScriptRoot 'src\nxcore\Import-NxCore.ps1')

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 #Requires -Version 5.1
 <#
     Test-NX13.ps1 - NX13 Privacy & Telemetry self-test.

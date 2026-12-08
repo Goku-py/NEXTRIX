@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 #Requires -Version 5.1
 <#
     Invoke-NxBrandExport.ps1 - render the NEXTRIX SVG brand sources to PNG.

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 #Requires -Version 5.1
 <#
     NX06.ps1 - NEXTRIX Storage & Filesystem category functions (NX06-001..013).

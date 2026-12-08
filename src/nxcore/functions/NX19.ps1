@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 #Requires -Version 5.1
 <#
     NX19.ps1 - NEXTRIX CPU Topology & Scheduling category functions.

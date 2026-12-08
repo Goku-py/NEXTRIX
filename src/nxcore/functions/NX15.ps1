@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 #Requires -Version 5.1
 <#
     NX15.ps1 - NEXTRIX Visual & Interface category functions (NX15-004, NX15-005,

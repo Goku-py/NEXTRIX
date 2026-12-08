@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 #Requires -Version 5.1
 <#
     Test-NX08.ps1 - NX08 (Input & Peripherals) category self-test.

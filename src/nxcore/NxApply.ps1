@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 #Requires -Version 5.1
 <#
     NxApply.ps1 - the 10-step apply pipeline (directive Section 8, no exceptions):

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 #Requires -Version 5.1
 <#
     Export-NxMatrices.ps1 - deterministic dependency and conflict matrices.

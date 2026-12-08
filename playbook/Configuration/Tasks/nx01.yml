@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 # NEXTRIX category task file. GENERATED FILE, do not edit by hand.
 # Source: registry/NX01.json (Windows Foundation). Playbook version 0.10.2.
 # Every action is option-gated (option name = checkbox or form factor):

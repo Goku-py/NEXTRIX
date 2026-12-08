@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 #Requires -Version 5.1
 <#
     Test-NX19.ps1 - NX19 (CPU Topology & Scheduling) category self-test.

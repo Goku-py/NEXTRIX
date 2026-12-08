@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 #Requires -Version 5.1
 <#
     NX14.ps1 - NEXTRIX Security Configuration category functions

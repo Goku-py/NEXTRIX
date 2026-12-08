@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 #Requires -Version 5.1
 <#
     Test-NX17.ps1 - NX17 (Advanced Windows Configuration) category self-test.

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 #Requires -Version 5.1
 <#
     NX17.ps1 - NEXTRIX Advanced Windows Configuration category functions

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 #Requires -Version 5.1
 <#
     Test-NX18.ps1 - NX18 (Game Session Manager) category self-test.

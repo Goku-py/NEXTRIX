@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 #Requires -Version 5.1
 <#
     Test-NX16.ps1 - NX16 (Maintenance & Recovery) category self-test.
