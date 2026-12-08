@@ -134,7 +134,7 @@
       "kind": "diagnostic",
       "description": "Read-only report of the configured platform clock/tick source, the HPET device state, undocumented custom BCD elements and the counter frequency.",
       "objective": "Provide trustworthy configuration evidence about clock-source selection without changing it.",
-      "technicalExplanation": "Implements Get-Nx17PlatformClockReport, a CORE read-only diagnostic. It merges: the current boot entry's useplatformclock, useplatformtick, disabledynamictick and tscsyncpolicy elements (bcdedit /enum {current}, parsed as text - no inference); the ACPI HPET device's presence/status via Get-PnpDevice -PresentOnly; the documented Stopwatch performance-counter frequency; and a name-only list of any undocumented custom:* BCD elements present. selection is 'ForcedByBcd' only when a clock/tick override is explicitly Yes, otherwise 'WindowsDefaultSelection' - absence is reported as absence, never as 'off'. This distinction matters because Microsoft documents these as debugging options, not as supported tuning switches, and because a third-party playbook may have left an override behind. custom:* elements are flagged but never interpreted or modified: Atlas's custom:16000069 is documented by its own comment as undocumented (community source winaero.com), which is exactly the class NEXTRIX refuses to adopt (r2). No writes, no journal entries, no performance claim. The report is safe to run before and after any NX17 clock-related troubleshooting step.",
+      "technicalExplanation": "Implements Get-Nx17PlatformClockReport, a CORE read-only diagnostic. It merges: the current boot entry's useplatformclock, useplatformtick, disabledynamictick and tscsyncpolicy elements (bcdedit /enum {current}, parsed as text - no inference); the ACPI HPET device's presence/status via Get-PnpDevice -PresentOnly; the documented Stopwatch performance-counter frequency; and the name and value of any undocumented custom:* BCD elements present (reported, never interpreted). selection is 'ForcedByBcd' only when a clock/tick override is explicitly Yes, otherwise 'WindowsDefaultSelection' - absence is reported as absence, never as 'off'. This distinction matters because Microsoft documents these as debugging options, not as supported tuning switches, and because a third-party playbook may have left an override behind. custom:* elements are flagged but never interpreted or modified: Atlas's custom:16000069 is documented by its own comment as undocumented (community source winaero.com), which is exactly the class NEXTRIX refuses to adopt (r2). No writes, no journal entries, no performance claim. The report is safe to run before and after any NX17 clock-related troubleshooting step.",
       "modificationType": "none",
       "defaultState": "Information only; Windows-selected clock source with no NEXTRIX values written.",
       "proposedState": "Machine-readable read-only clock-source report.",
@@ -151,8 +151,8 @@
       "privileges": "Admin",
       "restart": "None",
       "apply": { "actions": [ { "type": "function", "function": "Get-Nx17PlatformClockReport", "parameters": {} } ] },
-      "verify": { "procedure": "Get-Nx17PlatformClockReport returns readOnly=true, mutationSupported=false, a selection classification, one state object per clock element (present/value/bcdRead), the HPET probe state, and any custom:* elements by name." },
-      "rollback": { "procedure": "Not applicable - read-only diagnostic; nothing is changed.", "reversible": true },
+      "verify": { "procedure": "Get-Nx17PlatformClockReport returns readOnly=true, mutationSupported=false, a selection classification, one state object per clock element (present/value/bcdRead), the HPET probe state, and any custom:* elements by name and value." },
+      "rollback": { "procedure": "Read-only; no state change.", "reversible": false },
       "originalState": { "method": "Not applicable - the report IS the read-only state capture." },
       "sideEffects": ["None (read-only).", "bcdedit /enum and device enumeration can require elevation; a denied read is reported as readSucceeded=false rather than guessed."],
       "approval": "Selection",
@@ -161,7 +161,7 @@
         "https://learn.microsoft.com/en-us/dotnet/api/system.diagnostics.stopwatch.frequency (counter frequency; fetched 2026-11-23)",
         "research/sources/r2-atlasos-revios.md (custom:16000069 is undocumented, community source only)"
       ],
-      "status": "SyntaxValidated",
+      "status": "Implemented",
       "presetExcluded": true,
       "version": 1
     },

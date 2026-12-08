@@ -71,7 +71,7 @@
       "category": "NX08",
       "subcategory": "Pointer speed",
       "kind": "configuration",
-      "description": "Sets the per-user pointer speed (MouseSensitivity) inside the documented 1..20 range, journaled with the exact original String value.",
+      "description": "Sets the per-user pointer speed (MouseSensitivity) inside the documented 1..20 range, journaled with the exact original String value. The emitted value (10) is the documented default, so this is a verification/default assertion; no performance claim.",
       "objective": "Let the owner choose a pointer distance-per-motion preference per user, with a documented range and exact rollback, instead of guessing undocumented values.",
       "technicalExplanation": "Implemented by Set-NxMousePointerSpeed (src/nxcore/functions/NX08.ps1). Targets HKCU\\Control Panel\\Mouse :: MouseSensitivity as a REG_SZ value (kind verified read-only on build 26300.9974). The value is validated to 1..20, the range SystemParametersInfo documents for SPI_GETMOUSESPEED (1 = slowest, 20 = fastest; 10 is the documented default). The mapping from that documented speed setting to the MouseSensitivity value name is community-known, so the entry stays E0 even though the range is documented. This is a pointer-gain preference, not a DPI change: NEXTRIX never writes vendor driver settings, device profiles or firmware, and it never touches the hardware DPI of the mouse. The journaled helper provides idempotent skip and exact-original restore on failure. Per-user only; no elevation. No performance or latency claim is made.",
       "modificationType": "function",
@@ -117,7 +117,7 @@
         "Live read-only value-kind verification on build 26300.9974 (2026-11-23)"
       ],
       "status": "SyntaxValidated",
-      "presetExcluded": false,
+      "presetExcluded": true,
       "version": 1
     },
     {

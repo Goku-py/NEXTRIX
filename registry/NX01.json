@@ -173,7 +173,7 @@
     {
       "id": "NX01-007", "name": "Notification defaults configuration", "category": "NX01",
       "subcategory": "Notification defaults", "kind": "configuration",
-      "description": "Establishes sane notification defaults: per-user toasts enabled, lock-screen message previews off via the documented WPN policy.",
+      "description": "Establishes sane notification defaults: per-user toasts enabled, lock-screen message previews off via the documented WPN policy. This is a verification/default assertion; no performance claim.",
       "objective": "A coherent notification baseline: notifications work, but personal message content does not appear on the lock screen.",
       "technicalExplanation": "Two journaled layers with honest evidence split. (1) Per-user toast master: ToastEnabled=1 (DWord) on the real settings key HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\PushNotifications - a community-known value behind Settings > System > Notifications (E0); per Sophia's policy-vs-real-key hygiene (r5) the real key is used rather than a policy key so the state stays visible in Settings UI; value verified present read-only on build 26300. This re-arms notifications as a foundation default; users who deliberately want no toasts should deselect this entry (their prior state is restored on rollback). (2) Documented policy: NoToastApplicationNotificationOnLockScreen=1 (DWord) on the User-class policy path HKCU\\Software\\Policies\\Microsoft\\Windows\\CurrentVersion\\PushNotifications - 'Turn off toast notifications on the lock screen', WPN.admx, class=\"User\" (verified on the ADMX_WPN Policy CSP page and in the local WPN.admx, 2026-11-23). Entry evidence is E1 because layer (2) is Microsoft-documented; layer (1) is labeled E0. Both values are HKCU, so the tweak needs no elevation for its own actions (materials in an elevated session still resolve to the invoking user's hive - coordinator note). Trade-off stated: lock-screen toast previews disappear until undone. Edition exception: WPN.admx is a User-configuration ADMX policy and the documented matrix does not exclude Home, so all four editions are listed (unlike the machine-policy entries that list Pro/Enterprise/Education only).",
       "modificationType": "registry",
@@ -196,7 +196,7 @@
       "sideEffects": ["Lock-screen toast previews stop for the current user.", "Users who had deliberately disabled all notifications get them re-enabled by layer (1) - deselect this entry if that is your intent."],
       "approval": "Selection",
       "documentationSource": ["https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-admx-wpn (NoLockScreenToastNotification -> NoToastApplicationNotificationOnLockScreen)", "r5-winutil-sophia.md (real-key vs policy-key hygiene)", "Live read-only value-name verification on build 26300 (2026-11-23)"],
-      "status": "SyntaxValidated", "presetExcluded": false, "version": 2
+      "status": "SyntaxValidated", "presetExcluded": true, "version": 2
     },
     {
       "id": "NX01-008", "name": "Global UWP background-app permission policy", "category": "NX01",

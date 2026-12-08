@@ -38,7 +38,7 @@
     {
       "id": "NX05-002", "name": "Custom pagefile configuration", "category": "NX05",
       "subcategory": "Pagefile", "kind": "configuration",
-      "description": "NOT RECOMMENDED - explicit CLI opt-in only: per-drive custom pagefile sizing with exact MB values, journaled as the exact original PagingFiles MULTI_SZ and AutomaticManagedPagefile DWORD.",
+      "description": "NOT RECOMMENDED — manual pagefile sizing can starve the system or the crash-dump path and is not a performance lever. Per-drive custom pagefile sizing with exact MB values, journaled as the exact original PagingFiles MULTI_SZ and AutomaticManagedPagefile DWORD.",
       "objective": "Give owners deliberate control over pagefile placement and size on a named drive, without ever disabling the pagefile.",
       "technicalExplanation": "Set-NxCustomPagefile replaces or appends ONE entry in the PagingFiles REG_MULTI_SZ for the requested drive (format '<Drive>:\\pagefile.sys <InitialMB> <MaximumMB>') and preserves every other drive's entry verbatim and in order. AutomaticManagedPagefile is set to 0 first, because a custom size is ignored while Windows manages the pagefile. Both values are captured exactly before mutation (the full PagingFiles array, not a summary) and both are restored exactly on rollback. Validation: drive must be an existing 'X:' root; sizes are whole MB with a 16 MB floor (the System Properties page-file dialog minimum), maximum >= initial, and 0/0 is refused because that means system-managed and belongs to NX05-001. Trade-off text (no performance claim): Microsoft's sizing guidance states that pagefile sizing depends on the crash-dump setting and the machine's peak system commit charge, so there is no universal value; the registry-declared 1024/8192 MB pair is a starting point that the owner must review against this machine's measured commit peak, and it is never emitted into presets. Restart required.",
       "modificationType": "function",
@@ -190,7 +190,7 @@
     {
       "id": "NX05-007", "name": "Large System Cache", "category": "NX05",
       "subcategory": "File cache", "kind": "configuration",
-      "description": "NOT RECOMMENDED - legacy troubleshooting only: sets the LargeSystemCache value that biases the file-system cache size on the server side of the memory manager.",
+      "description": "NOT RECOMMENDED — a legacy server-cache bias that trades application working sets for cached files, with no current Windows 11 client documentation. Sets the LargeSystemCache value that biases the file-system cache size on the server side of the memory manager.",
       "objective": "Expose a legacy-era file-cache bias as an opt-in, fully reversible ADVANCED setting - not as a general recommendation.",
       "technicalExplanation": "Registry route through the shared engine: HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management :: LargeSystemCache (REG_DWORD) = 1. The value's existence is documented (Win32_OperatingSystem.LargeSystemCache exposes the same underlying setting), but no current Microsoft documentation describes its behavior on Windows 11 client builds; the historical guidance is server/file-server oriented, and this is why the entry is E0 and ADVANCED rather than a default. Behavior is a bias of the system cache working-set target at the expense of process working sets: on a client with an interactive workload the trade-off is a larger cached-file footprint versus less memory available to applications, which is why P6 (low-end) is not offered and presets never include it. Journaling is the standard registry pipeline (exact original value, deleted on rollback if it never existed) and the change is effective after restart. NEXTRIX does not write any companion 'Memory Management' value here; the XREF to the NX17-012 curated legacy set is documentation-only (no duplicate target).",
       "modificationType": "registry",
@@ -220,7 +220,7 @@
     {
       "id": "NX05-008", "name": "Clear pagefile at shutdown", "category": "NX05",
       "subcategory": "Pagefile security", "kind": "configuration",
-      "description": "NOT RECOMMENDED - security-only troubleshooting: enables the documented security policy that overwrites the pagefile at a clean shutdown.",
+      "description": "NOT RECOMMENDED — overwrites the whole pagefile at every clean shutdown (slow shutdown, disk wear) and buys no performance. Enables the documented security policy that overwrites the pagefile at a clean shutdown.",
       "objective": "Provide the documented security-motivated option with its shutdown-time cost stated, never as a performance tweak.",
       "technicalExplanation": "Registry route through the shared engine: HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management :: ClearPageFileAtShutdown (REG_DWORD) = 1, the backing value of the documented security policy 'Shutdown: Clear virtual memory pagefile'. Purpose is data-at-rest hygiene on machines that may be physically accessed (the policy prevents leftover process memory in pagefile.sys); it is explicitly NOT a performance setting. Cost: every clean shutdown writes zeros over the pagefile, so shutdown time scales with pagefile size and disk write speed - the documented behavior is a slower shutdown, which the recommendation text states instead of implying any gain. No restart is needed for the policy to apply (it acts at the next shutdown), and dirty shutdowns/stops do not get the overwrite. Preset-excluded (TROUBLESHOOTING) because the cost is real and the benefit is security-specific.",
       "modificationType": "registry",
@@ -248,7 +248,7 @@
     {
       "id": "NX05-009", "name": "Crash dump configuration", "category": "NX05",
       "subcategory": "Crash & dump", "kind": "configuration",
-      "description": "Selects a documented CrashControl dump type (small, kernel, automatic or complete) with the exact prior value journaled and the disk-space requirement stated.",
+      "description": "Selects a documented CrashControl dump type (small, kernel, automatic or complete) with the exact prior value journaled and the disk-space requirement stated. The emitted default (automatic memory dump) is the Windows 11 default, so this is a verification/default assertion; no performance claim.",
       "objective": "Let the owner choose how much crash evidence the machine keeps, without ever turning crash dumps off.",
       "technicalExplanation": "Set-NxCrashDumpConfiguration writes only documented CrashControl values: CrashDumpEnabled REG_DWORD 0x3 = small memory dump, 0x2 = kernel memory dump, 0x7 = automatic memory dump, 0x1 = complete memory dump (Microsoft's memory-dump options page lists these exact values and notes that a restart is required). DELIBERATE POLICY: 'None' (0x0) is refused by the function's ValidateSet even though it is documented, because crash-dump destruction is a rejected recovery-sabotage pattern in NEXTRIX's REJECT register; the catalogue entry is about dump-type selection, not dump removal. Companion CrashControl values (AutoReboot, DumpFile, LogEvent, MinidumpDir, Overwrite, AlwaysKeepMemoryDump) are captured read-only and reported, never written - changing them alters behavior outside this entry's scope. Disk-space trade-off is documented, not estimated: a complete dump needs a boot-volume pagefile at least RAM + 257 MB, and the function warns (does not fail) when no boot-volume pagefile is configured, because the selected configuration is legitimate but could not produce the chosen dump. Restart required.",
       "modificationType": "function",
@@ -273,12 +273,12 @@
         "https://learn.microsoft.com/en-us/troubleshoot/windows-client/performance/generate-a-kernel-or-complete-crash-dump (pagefile sizing for kernel/complete dumps; fetched 2026-11-23)",
         "docs/RESEARCH_RECONCILIATION.md REJECT register (crash-dump destruction by reference projects; NEXTRIX inverts it - no 'None' option)"
       ],
-      "status": "SyntaxValidated", "presetExcluded": false, "version": 1
+      "status": "SyntaxValidated", "presetExcluded": true, "version": 1
     },
     {
       "id": "NX05-010", "name": "Pool limit configuration", "category": "NX05",
       "subcategory": "Kernel pools", "kind": "configuration",
-      "description": "NOT RECOMMENDED - troubleshooting-only paged/nonpaged pool limit adjustment, gated on a documented symptom note and journaled exactly.",
+      "description": "NOT RECOMMENDED — undocumented on Windows 11 client builds and capable of exhausting system PTEs; troubleshooting only against the named symptom. Paged/nonpaged pool limit adjustment, gated on a documented symptom note and journaled exactly.",
       "objective": "Give an owner a reversible route for a documented kernel-pool exhaustion symptom, with the E0 evidence limitation stated up front.",
       "technicalExplanation": "Set-NxPoolLimitConfiguration writes PoolUsageMaximum (decimal percent at which the memory manager starts trimming the paged pool; the Microsoft troubleshooting article documents 60 instead of the default 80) and, only when explicitly requested, PagedPoolSize / NonPagedPoolSize as byte values in the Memory Management key. Gate: the function requires -AcknowledgeSymptom AND a non-empty -SymptomNote, so it can only run against the documented symptom class (Event ID 2020/2004-style paged-pool exhaustion), and it refuses to run with no value selected. EVIDENCE HONESTY: the Microsoft article that documents these values is written for a 32-bit Windows Server 2003-era failure mode and itself warns that PagedPoolSize=0xFFFFFFFF can exhaust free system PTEs; there is no current documentation of a benefit on Windows 11 client builds - hence E0, TROUBLESHOOTING and preset-excluded. Each targeted value is captured exactly (existence/kind/value) and only the values actually changed are restored on rollback, so a divergence in one value never blocks restoring another. Restart required.",
       "modificationType": "function",

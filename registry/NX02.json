@@ -7,7 +7,7 @@
     {
       "id": "NX02-001", "name": "Windows Game Mode configuration", "category": "NX02",
       "subcategory": "Game Mode", "kind": "configuration",
-      "description": "Pins the Windows Game Mode toggle ON to an explicit, journaled state (a user who wants it off simply does not select this entry).",
+      "description": "Pins the Windows Game Mode toggle ON to an explicit, journaled state (a user who wants it off simply does not select this entry). This is a verification/default assertion; no performance claim.",
       "objective": "Make the Game Mode state explicit and rollback-safe instead of leaving the per-user toggle implicit.",
       "technicalExplanation": "Writes the per-user GameBar family: AutoGameModeEnabled=1 (documented on Microsoft's public Windows 11 settings reference as the backing value of the Gaming > Game Mode > Game Mode toggle) and AllowAutoGameMode=1 (community-known family member written identically by XOS r1; NOT on the Microsoft settings reference page - E0 within this E1 entry). Both writes run through the shared engine pipeline: exact original value/existence/kind captured to the journal before any mutation, configuration state verified after apply, originals restorable via NX16-013.",
       "modificationType": "registry",
@@ -33,7 +33,7 @@
         "https://learn.microsoft.com/en-us/windows/apps/develop/settings/settings-windows-11 (AutoGameModeEnabled documented as the Game Mode toggle backing value; fetched and confirmed 2026-11-23)",
         "research/sources/r1-fsosx-xos.md (XOS GameBar family: AllowAutoGameMode + AutoGameModeEnabled; community-known member AllowAutoGameMode is not on the Microsoft settings reference page)"
       ],
-      "status": "SyntaxValidated", "presetExcluded": false, "version": 1
+      "status": "SyntaxValidated", "presetExcluded": true, "version": 1
     },
     {
       "id": "NX02-002", "name": "Xbox Game Bar configuration", "category": "NX02",

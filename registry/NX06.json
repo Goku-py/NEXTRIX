@@ -36,7 +36,7 @@
     {
       "id": "NX06-002", "name": "TRIM enable & verification", "category": "NX06",
       "subcategory": "NTFS behavior", "kind": "configuration",
-      "description": "Ensures NTFS delete notification (TRIM/unmap) is enabled, with the exact prior fsutil state and registry presence journaled.",
+      "description": "Ensures NTFS delete notification (TRIM/unmap) is enabled, with the exact prior fsutil state and registry presence journaled. TRIM is enabled by default on supported SSDs, so this is a verification/default assertion; no performance claim.",
       "objective": "Restore the documented Windows default (TRIM enabled) when a machine is found with delete notification disabled.",
       "technicalExplanation": "Set-NxTrimEnabled checks storage class first: with no SSD/SCM media the entry skips with a reason, because rotational devices ignore trim and disabling it on an HDD (the SapphireOS SSD/HDD .reg pair, r3) has no documented benefit - that pattern is deliberately not adopted. Capture records the raw fsutil behavior query disabledeletenotify output, the parsed NTFS and ReFS values, and the observed persistence value (NtfsDisableDeleteNotify) so presence and absence are both restorable. Apply runs the documented command fsutil behavior set disabledeletenotify 0; verification re-queries and requires the NTFS line to report TRIM allowed (no restart is required - documented). A failed verification restores the exact original (registry value first, fsutil only if the semantic still differs) and journals 'failed'. NX06 never touches ReFS v2 mapper values. Journal target type is 'fsutilBehavior', so rollback is delegated to Invoke-Nx06Rollback; ReviOS/Sapphire references are configuration precedents only, and no performance outcome is claimed.",
       "modificationType": "function",
@@ -59,12 +59,12 @@
         "https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/fsutil-behavior (disabledeletenotify semantics, no restart required; fetched 2026-11-23)",
         "research/sources/r3-sapphire-vain.md (SSD/HDD .reg pair with opposite TRIM values - reference only, rejected for HDD)"
       ],
-      "status": "SyntaxValidated", "presetExcluded": false, "version": 1
+      "status": "SyntaxValidated", "presetExcluded": true, "version": 1
     },
     {
       "id": "NX06-003", "name": "Optimize Drives schedule configuration", "category": "NX06",
       "subcategory": "Drive maintenance", "kind": "configuration",
-      "description": "Configures the Windows Optimize Drives maintenance schedule (weekly/monthly) and optionally re-enables the task; never disables it, and journals the full task XML.",
+      "description": "Configures the Windows Optimize Drives maintenance schedule (weekly/monthly) and optionally re-enables the task; never disables it, and journals the full task XML. The Windows default schedule is already weekly, so this is a verification/default assertion; no performance claim.",
       "objective": "Keep Windows' own volume optimize/retrim maintenance scheduled and explicit instead of disabling it (the reference-project pattern).",
       "technicalExplanation": "On Windows 11 the Optimize Drives task (\\Microsoft\\Windows\\Defrag\\ScheduledDefrag) is a maintenance task: MaintenanceSettings Period/Deadline with no triggers, plus an Enabled flag. Set-NxOptimizeDrivesSchedule captures the task state, the maintenance period/deadline, trigger count, action command and the complete task XML, then applies only MaintenanceSettings.Period/Deadline (P7D weekly or P1M monthly) through Set-ScheduledTask -Settings on the live task object; Settings.Enabled is changed only when the owner passes -EnableTask. Triggers, actions, principal and every other setting are untouched, and the entry never disables the task, never deletes it and never invents a trigger-based schedule: a task without MaintenanceSettings is reported and skipped. Verification re-reads period, deadline and enabled state. Rollback compares the live schedule with the journaled modified values (only-if-ours) and re-registers the exact journaled XML; divergence is reported, never overwritten. Reference context: SapphireOS disables ScheduledDefrag (r3 line 367) and ReviOS' revert ledger records defrag breakage after unrelated service changes (r2) - this entry is the inversion, with no performance claim.",
       "modificationType": "task",
@@ -90,7 +90,7 @@
         "research/sources/r3-sapphire-vain.md (ScheduledDefrag disabled - reversed here)",
         "research/sources/r2-atlasos-revios.md (defrag breakage in the ReviOS negative ledger)"
       ],
-      "status": "SyntaxValidated", "presetExcluded": false, "version": 1
+      "status": "SyntaxValidated", "presetExcluded": true, "version": 1
     },
     {
       "id": "NX06-004", "name": "Storage Sense policy configuration", "category": "NX06",
@@ -208,7 +208,7 @@
     {
       "id": "NX06-008", "name": "NTFS last-access update policy", "category": "NX06",
       "subcategory": "NTFS behavior", "kind": "configuration",
-      "description": "NOT RECOMMENDED - optional/troubleshooting: disables (or restores) NTFS last-access timestamp updates with the raw fsutil output and the exact persistence DWord - including the user-managed bit - journaled.",
+      "description": "NOT RECOMMENDED — breaks backup and Remote Storage tools that rely on Last Access Time for no measurable gain. Disables (or restores) NTFS last-access timestamp updates with the raw fsutil output and the exact persistence DWord - including the user-managed bit - journaled.",
       "objective": "Make the last-access policy explicit and exactly reversible instead of leaving a hidden system-managed state.",
       "technicalExplanation": "Set-NxNtfsLastAccessPolicy reads fsutil behavior query disablelastaccess (which reports 'User Managed'/'System Managed' plus ENABLED/DISABLED) and the documented persistence value NtfsDisableLastAccessUpdate. That value is decoded honestly: bit 31 marks user-managed, the low bit is enabled/disabled, and system-managed modes make the effective behavior volume-dependent - which is why the report includes per-volume sizes and the raw output. Apply runs the documented fsutil behavior set disablelastaccess 1|0; verification re-queries and requires the parsed low bit to match, and the verify entry records 'Verified-RestartPending' because Microsoft documents that a restart is required. Exact rollback restores the journaled registry DWord byte-for-byte (including user-managed/system-managed encoding and value absence) before falling back to fsutil, which always re-encodes as user-managed. Microsoft documents the trade-off: backup and Remote Storage programs that rely on Last Access Time are affected. ReviOS disables last access via revitool (r2) as a configuration precedent only; no performance claim is made.",
       "modificationType": "function",
@@ -231,12 +231,12 @@
         "https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/fsutil-behavior (disablelastaccess, NtfsDisableLastAccessUpdate mapping, restart requirement, backup-tool caveat; fetched 2026-11-23)",
         "research/sources/r2-atlasos-revios.md (ReviOS disables NTFS last access via revitool - precedent only)"
       ],
-      "status": "SyntaxValidated", "presetExcluded": false, "version": 2
+      "status": "SyntaxValidated", "presetExcluded": true, "version": 2
     },
     {
       "id": "NX06-009", "name": "NTFS 8.3 short-name creation policy", "category": "NX06",
       "subcategory": "NTFS behavior", "kind": "configuration",
-      "description": "OPTIONAL/LEGACY - not recommended: disables (or restores) global 8.3 short-name creation with per-volume state reported first and a legacy-installer caution.",
+      "description": "NOT RECOMMENDED — legacy-compatibility switch that can break old installers and gains nothing measurable. Disables (or restores) global 8.3 short-name creation with per-volume state reported first and a legacy-installer caution.",
       "objective": "Stop new 8.3 name creation when it is not wanted, while showing exactly where short names were explicitly enabled.",
       "technicalExplanation": "Set-NxNtfs8dot3Policy reads the global registry state and, per volume, fsutil behavior query disable8dot3 <volume> (volume state, registry state, effective result). Apply runs the documented global form fsutil behavior set disable8dot3 1|0; verification re-queries the registry state and records every volume's effective state. Only creation of new short names is governed - existing short names are not removed (documented), and the function says so instead of implying a cleanup. The legacy-installer caution is stated in the entry and returned as a warning: old setup programs can depend on short names, which is why the per-volume report precedes the change. A restart is required (documented), so verification is labeled Verified-RestartPending. Exact rollback restores the journaled DWord/absence first and only falls back to fsutil if needed. ReviOS disables 8.3 via revitool (r2) as a configuration precedent only; no performance claim.",
       "modificationType": "function",
