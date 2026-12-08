@@ -961,12 +961,22 @@ function Invoke-NxPreFlight {
              fails the gate; the caller refuses to mutate)
           2. hardware + build reports saved as json into the backup set
           3. registry / service / task backups for the session's target set
+          4. fail the gate on an all-empty target declaration BEFORE any restore
+             mutation, then (with -IncludeRestorePoint) enable System Restore
+             protection (policy removals journaled; enablement itself has no
+             automated reverse path) and create the restore point; protection
+             failure fails the gate
         Every step is 'Complete' or 'Failed'. The caller gates ALL mutations on
         allComplete - no mutation without verified prior state.
-        -IncludeRestorePoint additionally runs the NX16-002 checkpoint ritual (registry
-        NX16-004 full description); by default the apply pipeline runs Checkpoint-NxSystem
-        immediately before the first mutation instead.
-        All operations here are read-only queries plus journal/backup-file writes.
+        -IncludeRestorePoint ensures System Restore protection via Enable-NxSystemRestore
+        (policy removals journaled and idempotent) FIRST, then runs the NX16-002
+        checkpoint. If protection cannot be enabled the restore-point step is Failed
+        and no checkpoint is attempted.
+        By default the apply pipeline runs Checkpoint-NxSystem immediately before the
+        first mutation instead.
+        Otherwise all operations here are read-only queries plus journal/backup-file writes;
+        -IncludeRestorePoint additionally performs the NX16-001 protection enablement
+        (policy removals journaled) and the NX16-002 checkpoint.
     #>
     [CmdletBinding()]
     param(
@@ -1041,7 +1051,7 @@ function Invoke-NxPreFlight {
     # 5. Registry backup.
     $seq++
     if (@($RegistryPaths).Count -eq 0) {
-        $steps += New-NxStep $seq 'registry-backup' 'Complete' 'no registry targets declared for this session'
+        $steps += New-NxStep $seq 'registry-backup' 'Skipped' 'no registry targets declared for this session'
     } else {
         try {
             $rb = Export-NxRegistryTargets -Paths $RegistryPaths -DestinationPath $setPath
@@ -1058,7 +1068,7 @@ function Invoke-NxPreFlight {
     # 6. Service backup.
     $seq++
     if (@($ServiceNames).Count -eq 0) {
-        $steps += New-NxStep $seq 'service-backup' 'Complete' 'no service targets declared for this session'
+        $steps += New-NxStep $seq 'service-backup' 'Skipped' 'no service targets declared for this session'
     } else {
         try {
             $sb = Export-NxServiceState -Services $ServiceNames -DestinationPath $setPath
@@ -1075,7 +1085,7 @@ function Invoke-NxPreFlight {
     # 7. Task backup.
     $seq++
     if (@($Tasks).Count -eq 0) {
-        $steps += New-NxStep $seq 'task-backup' 'Complete' 'no task targets declared for this session'
+        $steps += New-NxStep $seq 'task-backup' 'Skipped' 'no task targets declared for this session'
     } else {
         try {
             $tb = Export-NxTaskState -Tasks $Tasks -DestinationPath $setPath
@@ -1089,18 +1099,54 @@ function Invoke-NxPreFlight {
         }
     }
 
-    # 8. Restore point (optional - registry NX16-004 full description).
-    if ($IncludeRestorePoint) {
+    # 8. Target-set gate (fail closed) BEFORE any restore mutation: an all-empty
+    #    declaration cannot certify capture completeness even when every
+    #    individual step passed vacuously, and it must not enable protection or
+    #    create a restore point.
+    $seq++
+    $noTargets = (@($RegistryPaths).Count -eq 0 -and @($ServiceNames).Count -eq 0 -and @($Tasks).Count -eq 0)
+    if ($noTargets) {
+        $steps += New-NxStep $seq 'target-set' 'Failed' 'no targets declared - refusing to certify capture completeness (pass -RegistryPaths/-ServiceNames/-Tasks from the playbook)'
+    }
+
+    # 9. Restore point (optional - registry NX16-004 full description).
+    #    Protection FIRST: on a fresh install System Restore is often disabled, so
+    #    Checkpoint-Computer cannot succeed. Enable-NxSystemRestore removes the
+    #    DisableSR/DisableConfig policy values (journaled) and is idempotent; the
+    #    enablement itself has no automated reverse path. If it fails we do NOT
+    #    attempt a checkpoint that cannot work and do NOT claim protection. The
+    #    NX16-001 category entry later sees the already-enabled state and succeeds
+    #    idempotently.
+    if ($IncludeRestorePoint -and -not $noTargets) {
         $seq++
+        $protectionOk = $false
         try {
-            $cp = Checkpoint-NxSystem -JournalPath $JournalRoot -Approval $Approval
-            if ($cp.allSucceeded) {
-                $steps += New-NxStep $seq 'restore-point' 'Complete' ("outcome=$($cp.outcome) verification=$($cp.verification)")
+            $er = Enable-NxSystemRestore -JournalPath $JournalRoot -Approval $Approval
+            $protectionOk = [bool]$er.allSucceeded
+            if ($protectionOk) {
+                $steps += New-NxStep $seq 'restore-protection' 'Complete' 'System Restore protection ensured for the system drive (policy removals journaled; enablement not reversed)'
             } else {
-                $steps += New-NxStep $seq 'restore-point' 'Failed' ("outcome=$($cp.outcome) - " + [string]$cp.verification)
+                $failedDetail = @($er.steps | Where-Object { $_.outcome -eq 'Failed' } | ForEach-Object { "$($_.name): $($_.detail)" }) -join '; '
+                if ([string]::IsNullOrWhiteSpace($failedDetail)) { $failedDetail = 'Enable-NxSystemRestore returned allSucceeded=false' }
+                $steps += New-NxStep $seq 'restore-protection' 'Failed' ("could not enable System Restore protection - " + $failedDetail)
             }
         } catch {
-            $steps += New-NxStep $seq 'restore-point' 'Failed' ([string]$_.Exception.Message)
+            $steps += New-NxStep $seq 'restore-protection' 'Failed' ([string]$_.Exception.Message)
+        }
+        $seq++
+        if (-not $protectionOk) {
+            $steps += New-NxStep $seq 'restore-point' 'Failed' 'System Restore protection could not be enabled - no checkpoint attempted (capture incomplete, playbook halts)'
+        } else {
+            try {
+                $cp = Checkpoint-NxSystem -JournalPath $JournalRoot -Approval $Approval
+                if ($cp.allSucceeded) {
+                    $steps += New-NxStep $seq 'restore-point' 'Complete' ("outcome=$($cp.outcome) verification=$($cp.verification)")
+                } else {
+                    $steps += New-NxStep $seq 'restore-point' 'Failed' ("outcome=$($cp.outcome) - " + [string]$cp.verification)
+                }
+            } catch {
+                $steps += New-NxStep $seq 'restore-point' 'Failed' ([string]$_.Exception.Message)
+            }
         }
     }
 

@@ -212,7 +212,7 @@ function Read-NxJournal {
         if ($entries.Count -ne [int]$state.manifest.entries) {
             $errors.Add("manifest count $($state.manifest.entries) != journal lines $($entries.Count)")
         }
-        $result = [pscustomobject]@{ integrityErrors = $errors; entries = $entries; manifestPresent = $true; manifest = $state.manifest }
+        $result = [pscustomobject]@{ integrityErrors = $errors.ToArray(); entries = $entries.ToArray(); manifestPresent = $true; manifest = $state.manifest }
         if ($errors.Count -eq 0) { break }
         if ($attempt -lt 2) { Start-Sleep -Milliseconds 200 }
     }
