@@ -69,13 +69,13 @@
     {
       "id": "NX02-003", "name": "Disable Game DVR", "category": "NX02",
       "subcategory": "Game DVR & capture", "kind": "configuration",
-      "description": "Disables Windows Game DVR capture for the user plus a machine-wide policy leg (three declarative writes, all journaled).",
+      "description": "Disables Windows Game DVR capture for the current user plus a legacy machine policy leg (three declarative writes, all journaled; the policy leg is not claimed effective on Windows 11).",
       "objective": "Stop background-capable DVR capture for users who never use it (esports-conditional), with every prior state journaled.",
-      "technicalExplanation": "Three declarative writes: (1) HKCU\\...\\GameDVR AppCaptureEnabled=0 and (2) HKCU\\SYSTEM\\GameConfigStore GameDVR_Enabled=0 (community-known per-user DVR master pair; written identically by XOS r1 and by Sophia's XBOXGameBar function, MIT source fetched 2026-11-23), plus (3) the policy leg HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\GameDVR AllowGameDVR=0, documented by Microsoft's ApplicationManagement Policy CSP (GameDVR.admx, 'Enables or disables Windows Game Recording and Broadcasting') - E1 verified 2026-11-23. REJECTED patterns not used: XOS's IFEO systray.exe debugger hijacks against GameBar/bcastdvr executables (r1 REJECT list) and any FSE behavior values (GameDVR_FSEBehaviorMode/FSEBehavior/HonorUserFSEBehaviorMode belong to NX04-005 per SynToolkit's FSO fence, r4; Vain's forced FSE values are a rejected pattern, r3). The policy leg is machine-wide, hence Admin privileges and SelectionPlusConfirmation; users who want per-user-only capture changes can skip this entry and select NX02-004 and/or NX02-007 instead.",
+      "technicalExplanation": "Three declarative writes: (1) HKCU\\...\\GameDVR AppCaptureEnabled=0 and (2) HKCU\\SYSTEM\\GameConfigStore GameDVR_Enabled=0 (community-known per-user DVR master pair; written identically by XOS r1 and by Sophia's XBOXGameBar function, MIT source fetched 2026-11-23), plus (3) the legacy policy leg HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\GameDVR AllowGameDVR=0. EVIDENCE CORRECTED: the ApplicationManagement Policy CSP entry that documents AllowGameDVR (GameDVR.admx, 'Enables or disables Windows Game Recording and Broadcasting') is a Windows 10 desktop-era policy; the documentation does not establish that Windows 11 honors or enforces it, so this entry no longer claims a machine-wide Windows 11 DVR block. The real effect on Windows 11 is the two per-user values, which stop capture for the current user (community-known, E0); the policy leg is written best-effort as legacy compatibility and is labeled E0. REJECTED patterns not used: XOS's IFEO systray.exe debugger hijacks against GameBar/bcastdvr executables (r1 REJECT list) and any FSE behavior values (GameDVR_FSEBehaviorMode/FSEBehavior/HonorUserFSEBehaviorMode belong to NX04-005 per SynToolkit's FSO fence, r4; Vain's forced FSE values are a rejected pattern, r3). The policy leg needs Admin privileges, hence SelectionPlusConfirmation; users who want per-user-only capture changes can skip this entry and select NX02-004 and/or NX02-007 instead.",
       "modificationType": "registry",
       "defaultState": "Windows default: Game DVR capture available; values may be absent on a fresh profile (absent = Windows decides).",
-      "proposedState": "AppCaptureEnabled=0, GameDVR_Enabled=0 (per-user) and AllowGameDVR=0 (policy), all journaled with exact originals.",
-      "risk": "CONDITIONAL", "evidence": "E1",
+      "proposedState": "AppCaptureEnabled=0, GameDVR_Enabled=0 (per-user) and AllowGameDVR=0 (legacy policy), all journaled with exact originals.",
+      "risk": "CONDITIONAL", "evidence": "E0",
       "profiles": ["P1","P2","P3","P5","P6","P9"], "workloads": ["esports","gaming"],
       "requiredHardware": {}, "excludedHardware": {},
       "editions": ["Home","Pro","Enterprise","Education"],
@@ -91,7 +91,7 @@
       "rollback": { "procedure": "Invoke-NxRollback -TweakId NX02-003 restores each journaled original in reverse order (per-user values and the policy value; values that never existed are deleted, including the policy key NEXTRIX created).", "reversible": true },
       "originalState": { "method": "Pipeline steps 2-6 capture existence/kind/exact value of all three targets before any mutation (policy leg captures pre-change policy absence too)." },
       "sideEffects": [
-        "Game Bar recording/broadcast becomes unavailable (per-user pair) and is policy-blocked machine-wide (policy leg); Win+Alt+R stops capturing.",
+        "The per-user pair stops Game DVR recording/broadcast for the current user (Win+Alt+R stops capturing); the legacy AllowGameDVR policy leg is written but is NOT claimed to block capture machine-wide on Windows 11.",
         "P4 (Streamer) is EXCLUDED from this entry by design (PROFILE_MATRIX.md capture preservation); capture/streaming users must not select it.",
         "Game Pass caution: this entry does not remove the Xbox app, Gaming Services or Game Pass; only the capture feature is disabled."
       ],
@@ -102,7 +102,7 @@
         "research/sources/r5-winutil-sophia.md (Sophia XBOXGameBar Disable/Enable pair: AppCaptureEnabled + GameDVR_Enabled; MIT source fetched 2026-11-23)",
         "research/sources/r4-synergy-ultraos.md (SynToolkit FSO fence: FSE values are NX04-005 territory, explicitly not GameDVR_Enabled/AppCaptureEnabled)"
       ],
-      "status": "SyntaxValidated", "presetExcluded": false, "version": 1
+      "status": "SyntaxValidated", "presetExcluded": false, "version": 2
     },
     {
       "id": "NX02-004", "name": "Disable background game recording", "category": "NX02",

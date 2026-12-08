@@ -410,7 +410,7 @@
       "technicalExplanation": "Implemented by Set-NxDataQueueSize plus the read-only Get-NxDataQueueState (src/nxcore/functions/NX08.ps1). Targets HKLM\\SYSTEM\\CurrentControlSet\\Services\\mouclass\\Parameters :: MouseDataQueueSize and ...\\kbdclass\\Parameters :: KeyboardDataQueueSize (DWord; CurrentControlSet only - the research pages display ControlSet001 paths, which NEXTRIX never writes). The values set class-driver input queue depth in ENTRIES; the entry sizes are documented structures - MOUSE_INPUT_DATA is 24 bytes (ntddmou.h) and KEYBOARD_INPUT_DATA is 12 bytes (ntddkbd.h) - so the community-observed default 100 equals 2,400 bytes (mouse) / 1,200 bytes (keyboard) of nonpaged pool per device object. Honesty: Microsoft does not document these as user-tweakable parameters, and the default 100 itself is community-researched (poolmon measurements plus the ReactOS kbdclass registration table) even though the structures and the class-driver architecture are documented; the entry is therefore E0. The 16 decimal floor is COMMUNITY-ONLY (Reddit/overclock.net/Blur Busters/guides): no Microsoft documentation defines a floor, guides disagree on ranges, and at 1 community reports describe clicks or cursor keystrokes stopping until reboot. NEXTRIX refuses values below 16 with that reason and refuses values above 100 (no documented purpose) rather than silently clamping. The effect is UNVERIFIED: no independent benchmark exists, community sources contradict each other (the originating overclock.net thread's own summary calls the tweak placebo; the Nov 2026 xbitlabs article is recorded in TWEAK_RESEARCH.md section 16), and NEXTRIX makes no latency or responsiveness claim. Scope: only the class-driver values are written; the class-driver Parameters keys must already exist (never created), no device, driver, firmware or vendor stack is touched, and vendor stacks that bypass kbdclass/mouclass are unaffected. Journal-first per value with idempotent skip; application stops at the first failed layer; an absent value is captured as absent (driver default) so rollback deletes it and returns the driver to its default behavior.",
       "modificationType": "function",
       "defaultState": "Driver default 100 entries (mouse 2,400 bytes / keyboard 1,200 bytes of nonpaged pool per device object); the value is usually ABSENT from the registry - absence means the default is in effect (community-observed default; Microsoft does not document it as user-tweakable).",
-      "proposedState": "MouseDataQueueSize and/or KeyboardDataQueueSize equal to the selected 16..100 value (16 for both in the declared apply), journaled per DWORD.",
+      "proposedState": "MouseDataQueueSize and/or KeyboardDataQueueSize equal to the selected 16..100 value (100 for both in the declared apply, the community-observed driver default), journaled per DWORD.",
       "risk": "CONDITIONAL",
       "evidence": "E0",
       "profiles": ["P1","P2","P3","P9"],
@@ -425,7 +425,7 @@
       "restart": "Reboot",
       "apply": {
         "actions": [
-          { "type": "function", "function": "Set-NxDataQueueSize", "parameters": { "device": "Both", "queueSize": 16 } }
+          { "type": "function", "function": "Set-NxDataQueueSize", "parameters": { "device": "Both", "queueSize": 100 } }
         ]
       },
       "verify": {
@@ -439,7 +439,7 @@
         "method": "Capture-NxRegistryValue per target (keyExisted, existed, kind, value) journaled before mutation; absent values are recorded as absent, which the research identifies as the driver default 100."
       },
       "sideEffects": [
-        "A shallower input queue buffers fewer entries; if the queue overflows, the class driver can drop or coalesce entries (generic queue behavior - the exact behavior at 16 is not Microsoft-documented).",
+        "Only values below the driver default (100) make the queue shallower and buffer fewer entries; if the queue overflows, the class driver can drop or coalesce entries (generic queue behavior - the exact behavior at 16 is not Microsoft-documented).",
         "Community reports associate values below the community floor - and especially 1 - with lost clicks/cursor input until reboot; NEXTRIX refuses below 16 for that reason.",
         "Applies to every device using the kbdclass/mouclass class driver; vendor stacks that bypass them are unaffected.",
         "Requires a reboot before the class driver reads the new depth at device start.",
@@ -457,7 +457,7 @@
       ],
       "status": "SyntaxValidated",
       "presetExcluded": false,
-      "version": 1
+      "version": 2
     }
   ]
 }

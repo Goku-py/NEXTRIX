@@ -161,16 +161,16 @@
       "builds": { "min": 22631, "max": 26300, "excluded": [] },
       "dependencies": [], "conflicts": [],
       "privileges": "Admin", "restart": "None",
-      "apply": { "actions": [ { "type": "function", "function": "Set-NxDisplayTimeout", "parameters": { "acSeconds": 0, "dcSeconds": 300, "schemeGuid": "SCHEME_CURRENT" } } ] },
+      "apply": { "actions": [ { "type": "function", "function": "Set-NxDisplayTimeout", "parameters": { "acSeconds": 600, "dcSeconds": 300, "schemeGuid": "SCHEME_CURRENT" } } ] },
       "verify": { "procedure": "powercfg /query re-read returns the chosen AC and DC second values; journal verify entry records Verified with both planes." },
       "rollback": { "procedure": "Invoke-Nx09Rollback -TweakId NX09-006 restores the journaled original AC and DC seconds per plane, only-if-ours.", "reversible": true },
       "originalState": { "method": "Both the AC and DC index captured separately from powercfg /query before any change (fail-closed parse) and journaled." },
-      "sideEffects": ["A zero display timeout (never off) increases idle power draw, especially on battery - stated plainly as a user preference, not an optimization."],
+      "sideEffects": ["A zero display timeout (never off) increases idle power draw, especially on battery - stated plainly as a user preference, not an optimization. The emitted default is 600 s on AC / 300 s on DC, which lets the display turn off and avoids burn-in/power waste."],
       "approval": "Selection",
       "documentationSource": [
         "https://learn.microsoft.com/en-us/windows-hardware/design/device-experiences/powercfg-command-line-options (setacvalueindex/setdcvalueindex/query; fetched 2026-11-23)"
       ],
-      "status": "SyntaxValidated", "presetExcluded": false, "version": 1
+      "status": "SyntaxValidated", "presetExcluded": false, "version": 2
     },
     {
       "id": "NX09-007", "name": "Sleep configuration", "category": "NX09",
@@ -188,16 +188,16 @@
       "builds": { "min": 22631, "max": 26300, "excluded": [] },
       "dependencies": [], "conflicts": [],
       "privileges": "Admin", "restart": "None",
-      "apply": { "actions": [ { "type": "function", "function": "Set-NxSleepTimeout", "parameters": { "acSeconds": 0, "dcSeconds": 900, "schemeGuid": "SCHEME_CURRENT" } } ] },
+      "apply": { "actions": [ { "type": "function", "function": "Set-NxSleepTimeout", "parameters": { "acSeconds": 1800, "dcSeconds": 900, "schemeGuid": "SCHEME_CURRENT" } } ] },
       "verify": { "procedure": "powercfg /query re-read returns the chosen AC and DC second values; journal verify entry records Verified with both planes; wake-source report populated read-only." },
       "rollback": { "procedure": "Invoke-Nx09Rollback -TweakId NX09-007 restores the journaled original AC and DC seconds per plane, only-if-ours.", "reversible": true },
       "originalState": { "method": "Both the AC and DC index captured separately from powercfg /query before any change (fail-closed parse) and journaled." },
-      "sideEffects": ["Zero standby timeout keeps the machine from sleeping on that plane (power draw trade-off, user preference); wake-armed devices are reported but never modified."],
+      "sideEffects": ["Zero standby timeout keeps the machine from sleeping on that plane (power draw trade-off, user preference); wake-armed devices are reported but never modified. The emitted default is 1800 s on AC / 900 s on DC, so the desktop still sleeps to save power."],
       "approval": "Selection",
       "documentationSource": [
         "https://learn.microsoft.com/en-us/windows-hardware/design/device-experiences/powercfg-command-line-options (setacvalueindex/setdcvalueindex/query/lastwake/devicequery; fetched 2026-11-23)"
       ],
-      "status": "SyntaxValidated", "presetExcluded": false, "version": 1
+      "status": "SyntaxValidated", "presetExcluded": false, "version": 2
     },
     {
       "id": "NX09-008", "name": "Hibernate configuration", "category": "NX09",
@@ -374,7 +374,7 @@
       "subcategory": "Diagnostics", "kind": "diagnostic",
       "description": "Runs the documented powercfg /energy analysis and writes the report to a user-chosen folder; no configuration is changed.",
       "objective": "Give the owner Microsoft's own energy-efficiency findings (error/warning/info classes) as evidence for power decisions.",
-      "technicalExplanation": "Invoke-NxEnergyReport runs powercfg /energy /duration <seconds> /output <chosen folder>\\NEXTRIX-energy-report-<timestamp>.htm. The system is observed for the chosen duration (default 60 s) before the report is generated - a side effect of time, not of configuration. The report file is the only output; nothing in the power configuration is touched. When a journal is initialized the report run is journaled as an additive powerDiagnostic record (changedConfiguration=false). Elevated privileges are required by the command itself (documented); the output path is always user-chosen - NEXTRIX never writes reports to implicit system locations.",
+      "technicalExplanation": "Invoke-NxEnergyReport runs powercfg /energy /duration <seconds> /output <chosen folder>\\NEXTRIX-energy-report-<timestamp>.htm. The system is observed for the chosen duration (default 60 s) before the report is generated - a side effect of time, not of configuration. The report file is the only output; nothing in the power configuration is touched. When a journal is initialized the report run is journaled as an additive powerDiagnostic record (changedConfiguration=false). ELEVATION, CORRECTED: Microsoft's powercfg documentation does not state an elevation requirement for /energy (unlike /systemsleepdiagnostics and /systempowerreport, which it explicitly requires to run elevated), so this entry records no elevation requirement and declares User privileges; if a hardened environment denies the report output, the failure is reported honestly rather than claimed as an elevation requirement. The output path is always user-chosen - NEXTRIX never writes reports to implicit system locations.",
       "modificationType": "none",
       "defaultState": "No NEXTRIX energy report.",
       "proposedState": "An energy-report.htm at the user-chosen folder, journaled as a read-only diagnostic.",
@@ -384,17 +384,17 @@
       "editions": ["Home","Pro","Enterprise","Education"],
       "builds": { "min": 22631, "max": 26300, "excluded": [] },
       "dependencies": [], "conflicts": [],
-      "privileges": "Admin", "restart": "None",
+      "privileges": "User", "restart": "None",
       "apply": { "actions": [ { "type": "function", "function": "Invoke-NxEnergyReport", "parameters": { "outputFolder": "<user-chosen folder>", "durationSeconds": 60 } } ] },
       "verify": { "procedure": "The .htm report exists at the chosen folder with non-zero size; exit code and truncated output sample returned with the result." },
       "rollback": { "procedure": "Not applicable - read-only diagnostic (the report file stays until the owner deletes it).", "reversible": true },
       "originalState": { "method": "Not applicable - read-only." },
-      "sideEffects": ["Takes at least the configured duration to observe; brief tracing activity during that window."],
+      "sideEffects": ["Takes at least the configured duration to observe; brief tracing activity during that window. No elevation is required by the documented /energy command; a denied report write is reported as a failure, not worked around."],
       "approval": "Selection",
       "documentationSource": [
         "https://learn.microsoft.com/en-us/windows-hardware/design/device-experiences/powercfg-command-line-options (/energy; fetched 2026-11-23)"
       ],
-      "status": "SyntaxValidated", "presetExcluded": false, "version": 1
+      "status": "SyntaxValidated", "presetExcluded": false, "version": 2
     },
     {
       "id": "NX09-015", "name": "Battery report (powercfg /batteryreport)", "category": "NX09",

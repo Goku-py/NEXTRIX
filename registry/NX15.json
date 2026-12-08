@@ -195,12 +195,12 @@
       "category": "NX15",
       "subcategory": "Start & Explorer",
       "kind": "configuration",
-      "description": "Configures File Explorer to open at This PC and to launch folder windows in a separate process.",
+      "description": "Configures File Explorer to open at This PC and to keep folder windows in the same process (SeparateProcess=0).",
       "objective": "A stable, explicit File Explorer launch configuration owned by NX15.",
-      "technicalExplanation": "Sets LaunchTo=1 ('Open File Explorer to: This PC') and SeparateProcess=1 ('Launch folder windows in a separate process') under HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced. LaunchTo's setting is documented by Microsoft's 'File Explorer in Windows' support page (Open File Explorer to: This PC); SeparateProcess is the classic Folder Options view toggle whose registry name is community-known (E0). The mixed evidence is stated rather than hidden, and the entry is recorded E1 because the documented LaunchTo setting is the entry's core mechanism. Both values were verified present read-only on build 26300.9974 (LaunchTo=1 already set; SeparateProcess=0). Per-user scope; exact kinds/values and existence journaled. The separate-process choice is a configuration/stability behaviour (isolates Explorer windows); no performance claim is made.",
+      "technicalExplanation": "Sets LaunchTo=1 ('Open File Explorer to: This PC') and SeparateProcess=0 ('Launch folder windows in a separate process' OFF) under HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced. LaunchTo's setting is documented by Microsoft's 'File Explorer in Windows' support page (Open File Explorer to: This PC); SeparateProcess is the classic Folder Options view toggle whose registry name is community-known (E0). The mixed evidence is stated rather than hidden, and the entry is recorded E1 because the documented LaunchTo setting is the entry's core mechanism. Both values were verified present read-only on build 26300.9974 (LaunchTo=1 already set; SeparateProcess=0). Per-user scope; exact kinds/values and existence journaled. The separate-process choice is a configuration/stability behaviour; the declared value 0 keeps one Explorer process (lower process overhead) and avoids the extra per-window process, with no performance claim either way.",
       "modificationType": "registry",
       "defaultState": "File Explorer opens to Home (LaunchTo typically 2 or absent); separate-process off (SeparateProcess=0).",
-      "proposedState": "LaunchTo=1 and SeparateProcess=1 (DWord) for the current user.",
+      "proposedState": "LaunchTo=1 and SeparateProcess=0 (DWord) for the current user.",
       "risk": "CONDITIONAL",
       "evidence": "E1",
       "profiles": ["P1","P2","P3","P4","P5","P6","P8","P9"],
@@ -215,17 +215,17 @@
       "restart": "None",
       "apply": { "actions": [
         { "type": "registry", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "LaunchTo", "kind": "DWord", "data": 1, "capabilityPath": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced" },
-        { "type": "registry", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "SeparateProcess", "kind": "DWord", "data": 1, "capabilityPath": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced" }
+        { "type": "registry", "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "name": "SeparateProcess", "kind": "DWord", "data": 0, "capabilityPath": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced" }
       ] },
-      "verify": { "procedure": "Test-NxConfigurationState confirms LaunchTo and SeparateProcess are DWord 1 after apply; a new File Explorer window opens at This PC." },
+      "verify": { "procedure": "Test-NxConfigurationState confirms LaunchTo is DWord 1 and SeparateProcess is DWord 0 after apply; a new File Explorer window opens at This PC." },
       "rollback": { "procedure": "Invoke-NxRollback restores each journaled original value/kind (or deletes values that never existed).", "reversible": true },
       "originalState": { "method": "Capture-NxRegistryValue per value (keyExisted, existed, kind, value) journaled before mutation." },
-      "sideEffects": ["File Explorer opens at This PC instead of Home.", "Separate-process mode isolates each folder window in its own process (Microsoft-documented option behaviour), which changes process count and failure isolation."],
+      "sideEffects": ["File Explorer opens at This PC instead of Home.", "Separate-process mode is OFF: folder windows share one Explorer process instead of isolating each window in its own process. This changes process count and failure isolation (a crash affects all windows) but no performance outcome is claimed."],
       "approval": "Selection",
       "documentationSource": ["https://support.microsoft.com/en-us/windows/view-hidden-files-and-folders-in-windows-97fbc472-c603-9d90-91d0-1166d1d9f4b5 ('File Explorer in Windows': Open File Explorer to This PC)", "Live read-only value-name verification on build 26300.9974 (2026-11-23)"],
       "status": "SyntaxValidated",
       "presetExcluded": false,
-      "version": 1
+      "version": 2
     },
     {
       "id": "NX15-007",
@@ -381,7 +381,7 @@
       "category": "NX15",
       "subcategory": "Notifications & lock screen",
       "kind": "configuration",
-      "description": "Removes the notification center panel for the current user via the per-user Explorer policy, without touching the toast master or lock-screen toast policy owned by NX01-007.",
+      "description": "WARNING - opt-in only: removes the notification center panel for the current user via the per-user Explorer policy, without touching the toast master or lock-screen toast policy owned by NX01-007.",
       "objective": "Own the notification center surface distinctly from NX01-007's toast/lock-screen policy.",
       "technicalExplanation": "Sets DisableNotificationCenter=1 (DWord) under HKCU\\Software\\Policies\\Microsoft\\Windows\\Explorer - the per-user policy lever behind the classic 'Remove Notifications and Action Center' File Explorer policy. The value name and DWord kind were verified present read-only on build 26300.9974 (value 0 on the reference profile, 2026-11-23). Evidence E0 (catalogue E0): the value is community-known; the Policy CSP Notifications page verified this session covers WNS/tile/account-notification policies but not this panel policy, so no E1 is claimed. Anti-duplication: NX01-007 owns ToastEnabled (HKCU PushNotifications) and NoToastApplicationNotificationOnLockScreen; neither target is written here. Toast delivery therefore remains governed by NX01-007 and is not changed by this entry. Cosmetic/configuration only; no performance claim. Per-user scope; the exact original value/kind and existence are journaled.",
       "modificationType": "registry",
@@ -405,12 +405,12 @@
       "verify": { "procedure": "Test-NxConfigurationState confirms DisableNotificationCenter is DWord 1 after apply; the notification center panel no longer opens for the current user." },
       "rollback": { "procedure": "Invoke-NxRollback restores the journaled original value/kind (or deletes the value if it never existed - policy-off semantics).", "reversible": true },
       "originalState": { "method": "Capture-NxRegistryValue (keyExisted, existed, kind, value) journaled before mutation; policy-key existence recorded separately." },
-      "sideEffects": ["The notification center panel and its history are unavailable for the current user.", "Toast delivery and lock-screen toast policy remain NX01-007's and are not changed here.", "The Explorer policy mechanism is applied through its documented value name but is not documented for Home; the value is journaled and verified as written, not as an observed outcome (E0)."],
+      "sideEffects": ["WARNING: the notification center panel (Action Center / Win+N) and its history are unavailable for the current user while the policy is set. Keep this opt-in.", "Toast delivery and lock-screen toast policy remain NX01-007's and are not changed here.", "The Explorer policy mechanism is applied through its documented value name but is not documented for Home; the value is journaled and verified as written, not as an observed outcome (E0)."],
       "approval": "Selection",
       "documentationSource": ["r5-winutil-sophia.md (Explorer policy value family)", "Live read-only value-name verification on build 26300.9974 (2026-11-23)"],
       "status": "SyntaxValidated",
       "presetExcluded": false,
-      "version": 1
+      "version": 2
     },
     {
       "id": "NX15-012",

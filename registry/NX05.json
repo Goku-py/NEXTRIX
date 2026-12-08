@@ -38,14 +38,14 @@
     {
       "id": "NX05-002", "name": "Custom pagefile configuration", "category": "NX05",
       "subcategory": "Pagefile", "kind": "configuration",
-      "description": "Per-drive custom pagefile sizing with exact MB values, journaled as the exact original PagingFiles MULTI_SZ and AutomaticManagedPagefile DWORD.",
+      "description": "NOT RECOMMENDED - explicit CLI opt-in only: per-drive custom pagefile sizing with exact MB values, journaled as the exact original PagingFiles MULTI_SZ and AutomaticManagedPagefile DWORD.",
       "objective": "Give owners deliberate control over pagefile placement and size on a named drive, without ever disabling the pagefile.",
       "technicalExplanation": "Set-NxCustomPagefile replaces or appends ONE entry in the PagingFiles REG_MULTI_SZ for the requested drive (format '<Drive>:\\pagefile.sys <InitialMB> <MaximumMB>') and preserves every other drive's entry verbatim and in order. AutomaticManagedPagefile is set to 0 first, because a custom size is ignored while Windows manages the pagefile. Both values are captured exactly before mutation (the full PagingFiles array, not a summary) and both are restored exactly on rollback. Validation: drive must be an existing 'X:' root; sizes are whole MB with a 16 MB floor (the System Properties page-file dialog minimum), maximum >= initial, and 0/0 is refused because that means system-managed and belongs to NX05-001. Trade-off text (no performance claim): Microsoft's sizing guidance states that pagefile sizing depends on the crash-dump setting and the machine's peak system commit charge, so there is no universal value; the registry-declared 1024/8192 MB pair is a starting point that the owner must review against this machine's measured commit peak, and it is never emitted into presets. Restart required.",
       "modificationType": "function",
       "defaultState": "System-managed pagefile (AutomaticManagedPagefile=1) or an OEM-defined fixed size.",
       "proposedState": "AutomaticManagedPagefile=0 and the named drive's PagingFiles entry carrying the requested initial/maximum MB; other drives' entries untouched.",
       "risk": "ADVANCED", "evidence": "E1",
-      "profiles": ["P4","P5","P6","P7"], "workloads": ["gaming","creative","development","multitasking"],
+      "profiles": [], "workloads": ["gaming","creative","development","multitasking"],
       "requiredHardware": {}, "excludedHardware": {},
       "editions": ["Home","Pro","Enterprise","Education"],
       "builds": { "min": 22631, "max": 26300, "excluded": [] },
@@ -55,7 +55,7 @@
       "verify": { "procedure": "Get-Nx05PagefileState parses the live PagingFiles array and confirms the requested drive entry equals the requested MB pair while AutomaticManagedPagefile reads DWord:0; other entries are compared unchanged; the journal records Verified only on exact match." },
       "rollback": { "procedure": "Invoke-Nx05Rollback -TweakId NX05-002 rewrites the exact original PagingFiles MULTI_SZ and AutomaticManagedPagefile descriptor only-if-ours (live values must still equal the recorded modified state); restart re-applies the restored layout.", "reversible": true },
       "originalState": { "method": "Capture-NxRegistryValue for PagingFiles (full MULTI_SZ) and AutomaticManagedPagefile before the first write; both descriptors journaled in one apply entry." },
-      "sideEffects": ["A pagefile whose maximum is below the peak commit demand can produce commit-limit failures; sizing is the owner's decision.", "Kernel/complete crash dumps require a pagefile on the boot volume large enough for the dump type - NX05-009 and this entry interact.", "Restart required for the new layout."],
+      "sideEffects": ["A pagefile whose maximum is below the peak commit demand can produce commit-limit failures; sizing is the owner's decision.", "Kernel/complete crash dumps require a pagefile on the boot volume large enough for the dump type - NX05-009 and this entry interact.", "NOT RECOMMENDED: a hard-coded 1024/8192 MB pair can be too small for heavy commit on 16-32 GB machines; prefer NX05-001 system-managed or a size measured against this machine's peak commit.", "Restart required for the new layout."],
       "approval": "ExplicitConsent",
       "documentationSource": [
         "https://learn.microsoft.com/en-us/troubleshoot/windows-client/performance/how-to-determine-the-appropriate-page-file-size-for-64-bit-versions-of-windows (commit limit = RAM + page files; sizing depends on dump setting and peak commit; fetched 2026-11-23)",
@@ -63,7 +63,7 @@
         "https://learn.microsoft.com/en-us/troubleshoot/windows-client/performance/introduction-to-the-page-file (fetched 2026-11-23)",
         "TWEAK_RESEARCH.md section 3 (pagefile: no reference project generalizes a size; NEXTRIX requires owner analysis)"
       ],
-      "status": "SyntaxValidated", "presetExcluded": true, "version": 1
+      "status": "SyntaxValidated", "presetExcluded": true, "version": 2
     },
     {
       "id": "NX05-003", "name": "Disable pagefile", "category": "NX05",
@@ -98,9 +98,9 @@
     {
       "id": "NX05-004", "name": "Memory compression configuration", "category": "NX05",
       "subcategory": "Memory compression", "kind": "configuration",
-      "description": "Enables or disables Windows memory compression through the documented MMAgent cmdlets, with a 16 GB+ RAM threshold gate and the full Get-MMAgent state journaled.",
+      "description": "Keeps Windows memory compression enabled through the documented MMAgent cmdlets (the declared action), with a disabling path gated on 16 GB+ RAM and the full Get-MMAgent state journaled.",
       "objective": "Offer the documented compression toggle only where the trade-off is acceptable, and restore the exact prior MMAgent state on rollback.",
-      "technicalExplanation": "Set-NxMemoryCompression drives the documented MMAgent cmdlets (Disable-MMAgent -MemoryCompression / Enable-MMAgent -MemoryCompression). Original state is the FULL Get-MMAgent output captured as a property bag (MemoryCompression, PageCombining, ApplicationLaunchPrefetching, ApplicationPreLaunch, OperationAPI, MaxOperationAPIFiles) plus SysMain service status - aspect-for-aspect, because Disable-MMAgent's backing store is not a documented public registry contract and NEXTRIX therefore does not journal or write registry values for it. Hardware gate: the reference research (UltraOS) restricts compression disabling to 16 GB+ RAM and notes that on 8-16 GB systems it increases hard faults under memory pressure; the function refuses to disable below -MinimumRamGB (default 16) unless -AllowBelowThreshold is passed, and the throw text names the override. Service precondition: Disable/Enable-MMAgent fail with error 1058 when SysMain is not running (reference note from UltraOS/SynergyOS); NEXTRIX never starts or stops services (SysMain is NX11-009 territory), so the function reports the precondition as a clear failure instead of silently starting SysMain. Verification re-reads Get-MMAgent and compares MemoryCompression. Rollback re-applies the journaled original value with the same cmdlet.",
+      "technicalExplanation": "Set-NxMemoryCompression drives the documented MMAgent cmdlets (Enable-MMAgent -MemoryCompression / Disable-MMAgent -MemoryCompression). Original state is the FULL Get-MMAgent output captured as a property bag (MemoryCompression, PageCombining, ApplicationLaunchPrefetching, ApplicationPreLaunch, OperationAPI, MaxOperationAPIFiles) plus SysMain service status - aspect-for-aspect, because Disable-MMAgent's backing store is not a documented public registry contract and NEXTRIX therefore does not journal or write registry values for it. The declared action ENABLES compression (enabled: true), which is the Windows default and the recommended state; applying it on an already-compressed machine records AlreadyAtState and changes nothing. The hardware gate applies only to the disabling direction: the reference research (UltraOS) restricts compression disabling to 16 GB+ RAM and notes that on 8-16 GB systems it increases hard faults under memory pressure; the function refuses to disable below -MinimumRamGB (default 16) unless -AllowBelowThreshold is passed, and the throw text names the override. SERVICE PRECONDITION (both directions): Disable/Enable-MMAgent fail with error 1058 when SysMain is not running (reference note from UltraOS/SynergyOS), and NX11-009 now defaults SysMain to Manual - so a user who applies NX11-009 first and then NX05-004 can hit error 1058. Apply NX05-004 before NX11-009, or keep SysMain Automatic while memory compression is enabled. NEXTRIX never starts or stops services (SysMain is NX11-009 territory), so the function reports the precondition as a clear failure instead of silently starting SysMain. Verification re-reads Get-MMAgent and compares MemoryCompression. Rollback re-applies the journaled original value with the same cmdlet.",
       "modificationType": "function",
       "defaultState": "Windows default on supported builds: memory compression enabled (Get-MMAgent MemoryCompression=True) with SysMain running.",
       "proposedState": "Get-MMAgent MemoryCompression equals the chosen boolean; all other MMAgent aspects untouched; prior full state journaled.",
@@ -111,11 +111,11 @@
       "builds": { "min": 22631, "max": 26300, "excluded": [] },
       "dependencies": [], "conflicts": [],
       "privileges": "Admin", "restart": "None",
-      "apply": { "actions": [ { "type": "function", "function": "Set-NxMemoryCompression", "parameters": { "enabled": false, "minimumRamGB": 16, "allowBelowThreshold": false } } ] },
+      "apply": { "actions": [ { "type": "function", "function": "Set-NxMemoryCompression", "parameters": { "enabled": true, "minimumRamGB": 16, "allowBelowThreshold": false } } ] },
       "verify": { "procedure": "Get-MMAgent is re-read and MemoryCompression compared to the requested value; SysMain status and the before/after property bags are included in the result. Documentation states no restart requirement for the cmdlet, so verification is immediate rather than deferred." },
       "rollback": { "procedure": "Invoke-Nx05Rollback -TweakId NX05-004 compares live Get-MMAgent MemoryCompression to the recorded modified value (only-if-ours) and re-applies the journaled original with Enable-MMAgent/Disable-MMAgent -MemoryCompression.", "reversible": true },
       "originalState": { "method": "Full Get-MMAgent output serialized as a property bag plus SysMain service status; journaled before the cmdlet runs. No undocumented registry value is written or relied on." },
-      "sideEffects": ["With compression disabled, more distinct physical pages must be held for the same working set; on 8-16 GB systems the reference research records increased hard faults under memory pressure.", "Requires SysMain running; NEXTRIX will not start SysMain, so the change fails cleanly on machines where SysMain is disabled (NX11-009 owns that decision).", "ADVANCED and preset-excluded: never applied automatically."],
+      "sideEffects": ["Compression stays at the Windows default and reduces pagefile I/O under memory pressure; the alternative disabled state holds more distinct physical pages for the same working set and, on 8-16 GB systems, the reference research records increased hard faults under memory pressure.", "Enabling and disabling both require SysMain running; NX11-009 now defaults SysMain to Manual, so applying NX11-009 before NX05-004 can fail with error 1058. Apply NX05-004 first, or keep SysMain Automatic while compression is enabled (NX11-009 owns the service decision).", "ADVANCED and preset-excluded: never applied automatically."],
       "approval": "ExplicitConsent",
       "documentationSource": [
         "https://learn.microsoft.com/en-us/powershell/module/mmagent/disable-mmagent (MemoryCompression parameter; fetched 2026-11-23)",
@@ -125,7 +125,7 @@
         "r3-sapphire-vain.md (unconditional Disable-MMAgent - rejected pattern)",
         "TWEAK_RESEARCH.md section 3 (RAM-threshold parameters required; 8-16 GB hard-fault note)"
       ],
-      "status": "SyntaxValidated", "presetExcluded": true, "version": 1
+      "status": "SyntaxValidated", "presetExcluded": true, "version": 2
     },
     {
       "id": "NX05-005", "name": "Memory pressure & commit monitoring report", "category": "NX05",
@@ -190,14 +190,14 @@
     {
       "id": "NX05-007", "name": "Large System Cache", "category": "NX05",
       "subcategory": "File cache", "kind": "configuration",
-      "description": "Sets the legacy LargeSystemCache value that biases the file-system cache size on the server side of the memory manager.",
+      "description": "NOT RECOMMENDED - legacy troubleshooting only: sets the LargeSystemCache value that biases the file-system cache size on the server side of the memory manager.",
       "objective": "Expose a legacy-era file-cache bias as an opt-in, fully reversible ADVANCED setting - not as a general recommendation.",
       "technicalExplanation": "Registry route through the shared engine: HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management :: LargeSystemCache (REG_DWORD) = 1. The value's existence is documented (Win32_OperatingSystem.LargeSystemCache exposes the same underlying setting), but no current Microsoft documentation describes its behavior on Windows 11 client builds; the historical guidance is server/file-server oriented, and this is why the entry is E0 and ADVANCED rather than a default. Behavior is a bias of the system cache working-set target at the expense of process working sets: on a client with an interactive workload the trade-off is a larger cached-file footprint versus less memory available to applications, which is why P6 (low-end) is not offered and presets never include it. Journaling is the standard registry pipeline (exact original value, deleted on rollback if it never existed) and the change is effective after restart. NEXTRIX does not write any companion 'Memory Management' value here; the XREF to the NX17-012 curated legacy set is documentation-only (no duplicate target).",
       "modificationType": "registry",
       "defaultState": "Windows 11 client default: LargeSystemCache absent or 0 (client balance); servers historically default to 1.",
       "proposedState": "LargeSystemCache = DWord:1, effective after restart, with the exact prior value journaled.",
       "risk": "ADVANCED", "evidence": "E0",
-      "profiles": ["P4","P5"], "workloads": ["creative","multitasking"],
+      "profiles": [], "workloads": ["creative","multitasking"],
       "requiredHardware": {}, "excludedHardware": {},
       "editions": ["Home","Pro","Enterprise","Education"],
       "builds": { "min": 22631, "max": 26300, "excluded": [] },
@@ -207,7 +207,7 @@
       "verify": { "procedure": "Test-NxConfigurationState reads LargeSystemCache back as DWord:1 (configuration verification only; no behavior or performance claim is made)." },
       "rollback": { "procedure": "Standard journal rollback restores the exact original value (or deletes it when it never existed); restart required.", "reversible": true },
       "originalState": { "method": "10-step pipeline capture of LargeSystemCache (kind, value, existence, key existence) before mutation." },
-      "sideEffects": ["File-cache bias at the expense of process working sets; legacy behavior with no current Microsoft documentation for client builds (E0).", "Restart required.", "ADVANCED and preset-excluded."],
+      "sideEffects": ["File-cache bias at the expense of process working sets; legacy behavior with no current Microsoft documentation for client builds (E0).", "NOT RECOMMENDED: server/file-server cache bias with no documented gaming benefit; keep the client default unless a specific file-server role requires it.", "Restart required.", "ADVANCED and preset-excluded."],
       "approval": "ExplicitConsent",
       "documentationSource": [
         "https://learn.microsoft.com/en-us/windows/win32/cimwin32prov/win32-operatingsystem (documents a LargeSystemCache property - the setting exists; fetched 2026-11-23)",
@@ -215,19 +215,19 @@
         "TWEAK_CATALOGUE.md NX05-007 and NX17-012 (XREF only; no duplicate target)",
         "research/sources r1-r6: none of the six reference projects document a validated use of LargeSystemCache, so no reference claim is adopted"
       ],
-      "status": "SyntaxValidated", "presetExcluded": true, "version": 1
+      "status": "SyntaxValidated", "presetExcluded": true, "version": 2
     },
     {
       "id": "NX05-008", "name": "Clear pagefile at shutdown", "category": "NX05",
       "subcategory": "Pagefile security", "kind": "configuration",
-      "description": "Enables the documented security policy that overwrites the pagefile at a clean shutdown.",
+      "description": "NOT RECOMMENDED - security-only troubleshooting: enables the documented security policy that overwrites the pagefile at a clean shutdown.",
       "objective": "Provide the documented security-motivated option with its shutdown-time cost stated, never as a performance tweak.",
       "technicalExplanation": "Registry route through the shared engine: HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management :: ClearPageFileAtShutdown (REG_DWORD) = 1, the backing value of the documented security policy 'Shutdown: Clear virtual memory pagefile'. Purpose is data-at-rest hygiene on machines that may be physically accessed (the policy prevents leftover process memory in pagefile.sys); it is explicitly NOT a performance setting. Cost: every clean shutdown writes zeros over the pagefile, so shutdown time scales with pagefile size and disk write speed - the documented behavior is a slower shutdown, which the recommendation text states instead of implying any gain. No restart is needed for the policy to apply (it acts at the next shutdown), and dirty shutdowns/stops do not get the overwrite. Preset-excluded (TROUBLESHOOTING) because the cost is real and the benefit is security-specific.",
       "modificationType": "registry",
       "defaultState": "Windows default: disabled (ClearPageFileAtShutdown=0 or absent).",
       "proposedState": "ClearPageFileAtShutdown = DWord:1; pagefile is overwritten at the next clean shutdown.",
       "risk": "TROUBLESHOOTING", "evidence": "E1",
-      "profiles": ["P8","P9"], "workloads": ["all"],
+      "profiles": [], "workloads": ["all"],
       "requiredHardware": {}, "excludedHardware": {},
       "editions": ["Home","Pro","Enterprise","Education"],
       "builds": { "min": 22631, "max": 26300, "excluded": [] },
@@ -237,13 +237,13 @@
       "verify": { "procedure": "Test-NxConfigurationState reads ClearPageFileAtShutdown back as DWord:1; the policy's effect at shutdown is not something NEXTRIX can verify without shutting the machine down, which the entry states." },
       "rollback": { "procedure": "Standard journal rollback restores the exact original value (usually 0/absent); takes effect at the next shutdown.", "reversible": true },
       "originalState": { "method": "10-step pipeline capture of ClearPageFileAtShutdown before mutation." },
-      "sideEffects": ["Clean shutdown takes longer in proportion to pagefile size and disk write throughput (documented policy cost).", "Does not cover unclean shutdowns or power loss.", "TROUBLESHOOTING-only and preset-excluded: security-motivated, not a performance tweak."],
+      "sideEffects": ["Clean shutdown takes longer in proportion to pagefile size and disk write throughput (documented policy cost).", "Does not cover unclean shutdowns or power loss.", "NOT RECOMMENDED for performance: it only lengthens clean shutdown; keep it off unless data-at-rest hygiene is the explicit goal.", "TROUBLESHOOTING-only and preset-excluded: security-motivated, not a performance tweak."],
       "approval": "ExplicitConsent",
       "documentationSource": [
         "https://learn.microsoft.com/en-us/windows/security/threat-protection/security-policy-settings/shutdown-clear-virtual-memory-pagefile (policy definition and shutdown-time cost; fetched 2026-11-23)",
         "TWEAK_CATALOGUE.md NX05-008 (TROUBLESHOOTING E1; security-motivated, not perf)"
       ],
-      "status": "SyntaxValidated", "presetExcluded": true, "version": 1
+      "status": "SyntaxValidated", "presetExcluded": true, "version": 2
     },
     {
       "id": "NX05-009", "name": "Crash dump configuration", "category": "NX05",
@@ -278,14 +278,14 @@
     {
       "id": "NX05-010", "name": "Pool limit configuration", "category": "NX05",
       "subcategory": "Kernel pools", "kind": "configuration",
-      "description": "Troubleshooting-only paged/nonpaged pool limit adjustment, gated on a documented symptom note and journaled exactly.",
+      "description": "NOT RECOMMENDED - troubleshooting-only paged/nonpaged pool limit adjustment, gated on a documented symptom note and journaled exactly.",
       "objective": "Give an owner a reversible route for a documented kernel-pool exhaustion symptom, with the E0 evidence limitation stated up front.",
       "technicalExplanation": "Set-NxPoolLimitConfiguration writes PoolUsageMaximum (decimal percent at which the memory manager starts trimming the paged pool; the Microsoft troubleshooting article documents 60 instead of the default 80) and, only when explicitly requested, PagedPoolSize / NonPagedPoolSize as byte values in the Memory Management key. Gate: the function requires -AcknowledgeSymptom AND a non-empty -SymptomNote, so it can only run against the documented symptom class (Event ID 2020/2004-style paged-pool exhaustion), and it refuses to run with no value selected. EVIDENCE HONESTY: the Microsoft article that documents these values is written for a 32-bit Windows Server 2003-era failure mode and itself warns that PagedPoolSize=0xFFFFFFFF can exhaust free system PTEs; there is no current documentation of a benefit on Windows 11 client builds - hence E0, TROUBLESHOOTING and preset-excluded. Each targeted value is captured exactly (existence/kind/value) and only the values actually changed are restored on rollback, so a divergence in one value never blocks restoring another. Restart required.",
       "modificationType": "function",
       "defaultState": "Windows default: no PoolUsageMaximum override (trim at the default 80% of PagedPoolMax) and pool size chosen by the memory manager.",
       "proposedState": "The requested pool values exist with the requested data; every other Memory Management value untouched; prior descriptors journaled.",
       "risk": "TROUBLESHOOTING", "evidence": "E0",
-      "profiles": ["P7","P9"], "workloads": ["development","multitasking"],
+      "profiles": [], "workloads": ["development","multitasking"],
       "requiredHardware": {}, "excludedHardware": {},
       "editions": ["Home","Pro","Enterprise","Education"],
       "builds": { "min": 22631, "max": 26300, "excluded": [] },
@@ -295,14 +295,14 @@
       "verify": { "procedure": "Each targeted value is re-read with Test-NxConfigurationState and reported per value; the journal records Verified only when every changed value matches. The result restates that configuration verification is not proof the symptom is resolved (owner-verified)." },
       "rollback": { "procedure": "Invoke-Nx05Rollback -TweakId NX05-010 restores each journaled original descriptor per value, only-if-ours per value (a value the user changed afterwards is reported diverged and left untouched).", "reversible": true },
       "originalState": { "method": "Per-value exact capture (existence/kind/value) of PoolUsageMaximum, PagedPoolSize and NonPagedPoolSize before the first write; only values actually targeted are journaled as modified." },
-      "sideEffects": ["Kernel pool sizing is a global memory-manager parameter: a larger pool reduces memory available elsewhere, and PagedPoolSize=0xFFFFFFFF is explicitly cautioned in the Microsoft article.", "TROUBLESHOOTING/E0 and preset-excluded: only against the documented symptom, never as a general tweak.", "Restart required."],
+      "sideEffects": ["Kernel pool sizing is a global memory-manager parameter: a larger pool reduces memory available elsewhere, and PagedPoolSize=0xFFFFFFFF is explicitly cautioned in the Microsoft article.", "NOT RECOMMENDED: the documented 60 % limiter is from a 32-bit Windows Server 2003-era failure mode; no current Windows 11 client benefit is documented.", "TROUBLESHOOTING/E0 and preset-excluded: only against the documented symptom, never as a general tweak.", "Restart required."],
       "approval": "ExplicitConsent",
       "documentationSource": [
         "https://learn.microsoft.com/en-us/troubleshoot/windows-server/performance/unable-allocate-memory-system-paged-pool (documents PoolUsageMaximum=60 and PagedPoolSize=0xFFFFFFFF with the 32-bit/Free-PTE caution; fetched 2026-11-23)",
         "TWEAK_CATALOGUE.md NX05-010 (TROUBLESHOOTING E0: only with a documented symptom, preset-excluded)",
         "docs/RESEARCH_RECONCILIATION.md REJECT register (undocumented kernel configuration is never a default; consent-gated troubleshooting only)"
       ],
-      "status": "SyntaxValidated", "presetExcluded": true, "version": 1
+      "status": "SyntaxValidated", "presetExcluded": true, "version": 2
     },
     {
       "id": "NX05-011", "name": "Memory diagnostics suite", "category": "NX05",

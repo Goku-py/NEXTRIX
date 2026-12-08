@@ -172,9 +172,9 @@
       "category": "NX19",
       "subcategory": "Per-process priority",
       "kind": "configuration",
-      "description": "Sets a narrow, documented priority class (Idle / BelowNormal / Normal / AboveNormal) on a named process for the session.",
+      "description": "Sets a narrow, documented priority class (Idle / BelowNormal / Normal / AboveNormal) on a named process for the session. The process name is runtime-selected; an empty or non-matching target is refused.",
       "objective": "Offer the documented priority lever with a deliberately narrow surface that cannot starve system or input threads.",
-      "technicalExplanation": "Opens the matching processes with PROCESS_QUERY_INFORMATION | PROCESS_SET_INFORMATION, captures the current class with GetPriorityClass, journals it (targetType 'processPriority', original class name and numeric value) and calls SetPriorityClass. Verification re-reads the class; failure restores the original. The allowed set is exactly Idle, BelowNormal, Normal and AboveNormal. High and RealTime are deliberately refused: the documented priority-class semantics make them capable of starving system, input and audio threads, and this entry is scoped to a narrow, explainable policy rather than a general priority playground. Selection is per image name, bounded to 16 processes, and nothing is persisted: the class ends with the process and no registry value is written. -WhatIf plans without a handle or journal write. No performance outcome is claimed.",
+      "technicalExplanation": "Opens the matching processes with PROCESS_QUERY_INFORMATION | PROCESS_SET_INFORMATION, captures the current class with GetPriorityClass, journals it (targetType 'processPriority', original class name and numeric value) and calls SetPriorityClass. Verification re-reads the class; failure restores the original. The allowed set is exactly Idle, BelowNormal, Normal and AboveNormal. High and RealTime are deliberately refused: the documented priority-class semantics make them capable of starving system, input and audio threads, and this entry is scoped to a narrow, explainable policy rather than a general priority playground. Selection is per image name, bounded to 16 processes, and nothing is persisted: the class ends with the process and no registry value is written. The process name is RUNTIME-SELECTED and no literal image name is shipped; an empty name is invalid and a name with no running match is refused, so the action cannot run without a real target. -WhatIf plans without a handle or journal write. No performance outcome is claimed.",
       "modificationType": "function",
       "defaultState": "The process runs at its own priority class (commonly Normal).",
       "proposedState": "The process runs at the selected narrow priority class until it exits.",
@@ -190,7 +190,7 @@
       "conflicts": [],
       "privileges": "Admin",
       "restart": "Session",
-      "apply": { "actions": [ { "type": "function", "function": "Set-NxProcessPriority", "parameters": { "processName": "<game>.exe", "priorityClass": "AboveNormal" } } ] },
+      "apply": { "actions": [ { "type": "function", "function": "Set-NxProcessPriority", "parameters": { "processName": "", "priorityClass": "AboveNormal" } } ] },
       "verify": { "procedure": "GetPriorityClass for the target pid returns the requested class; the per-process report shows the same value. A process restart returns to its own class." },
       "rollback": { "procedure": "Session-scoped: the class ends with the process. While it runs, Invoke-Nx19Rollback restores the journaled original class under only-if-ours semantics.", "reversible": true },
       "originalState": { "method": "GetPriorityClass captured before mutation; class name and numeric value journaled with the pid." },
@@ -203,7 +203,7 @@
       ],
       "status": "SyntaxValidated",
       "presetExcluded": false,
-      "version": 1
+      "version": 2
     },
     {
       "id": "NX19-006",
