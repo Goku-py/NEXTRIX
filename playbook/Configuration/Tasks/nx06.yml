@@ -24,15 +24,3 @@ actions:
     errorAction: Notify
     option: 'q-storage'
     weight: 2
-
-  # 'NX06-012 Disk device power management (storage D3 in Modern Standby)'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Set-NxStorageD3Policy -Mode 'PreventD3' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'SelectionPlusConfirmation'
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'ff-laptop'
-    weight: 2

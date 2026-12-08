@@ -1,50 +1,14 @@
 # SPDX-License-Identifier: MIT
 # NEXTRIX category task file. GENERATED FILE, do not edit by hand.
 # Source: registry/NX07.json (Network Optimization). Playbook version 0.10.2.
-# Every action is option-gated (option name = checkbox or form factor):
-# unselected choices and the other form factor never run. Advanced/troubleshooting
-# entries are CLI-only and absent.
+# No wizard-visible actions in the approved surface; this task is not referenced by main.yml.
 ---
 title: 'NEXTRIX NX07 - Network Optimization'
 description: >
   Generated from registry/NX07.json: 22 selectable tweak option(s)
+  No wizard-visible actions in the approved fourteen-checkbox surface (CLI-only).
   (option names are checkboxes or the Desktop/Laptop form factor). Function
   actions run the journaled NxCore engine; registry actions run the journaled
   Invoke-NxRegistryTweak pipeline (capture -> journal -> apply -> verify), never a raw engine write.
 actions:
-
-  # 'NX07-002 Adapter power management'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Set-Nx07AdapterPowerManagement -SelectiveSuspend 'Disabled' -DeviceSleepOnDisconnect 'Disabled' -D0PacketCoalescing 'Disabled' -WakeOnPattern 'Disabled' -WakeOnMagicPacket 'Disabled' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'SelectionPlusConfirmation'
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'ff-laptop'
-    weight: 2
-
-  # 'NX07-012 Wi-Fi roaming aggressiveness'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Set-Nx07WifiRoamingAggressiveness -Aggressiveness 'Lowest' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'Selection'
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'ff-laptop'
-    weight: 2
-
-  # 'NX07-015 Wi-Fi transmit power'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Set-Nx07WifiTransmitPower -Strength 'Highest' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'Selection'
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'ff-laptop'
-    weight: 2
+  - !status: {status: 'No wizard-visible actions in the approved surface; not referenced by main.yml.'}

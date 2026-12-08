@@ -6,7 +6,7 @@
 title: 'NEXTRIX NX14 - Security Configuration'
 description: >
   Generated from registry/NX14.json: 15 selectable tweak option(s)
-  No wizard-visible actions in the approved ten-checkbox surface (CLI-only).
+  No wizard-visible actions in the approved fourteen-checkbox surface (CLI-only).
   (option names are checkboxes or the Desktop/Laptop form factor). Function
   actions run the journaled NxCore engine; registry actions run the journaled
   Invoke-NxRegistryTweak pipeline (capture -> journal -> apply -> verify), never a raw engine write.

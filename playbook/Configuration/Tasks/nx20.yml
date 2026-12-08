@@ -6,7 +6,7 @@
 title: 'NEXTRIX NX20 - Hardware & Driver Management'
 description: >
   Generated from registry/NX20.json: 11 selectable tweak option(s)
-  No wizard-visible actions in the approved ten-checkbox surface (CLI-only).
+  No wizard-visible actions in the approved fourteen-checkbox surface (CLI-only).
   (option names are checkboxes or the Desktop/Laptop form factor). Function
   actions run the journaled NxCore engine; registry actions run the journaled
   Invoke-NxRegistryTweak pipeline (capture -> journal -> apply -> verify), never a raw engine write.

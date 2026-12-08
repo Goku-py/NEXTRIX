@@ -7,7 +7,7 @@
 title: 'NEXTRIX NX16 - Maintenance & Recovery'
 description: >
   Generated from registry/NX16.json: 12 selectable tweak option(s)
-  No wizard-visible actions in the approved ten-checkbox surface (CLI-only).
+  No wizard-visible actions in the approved fourteen-checkbox surface (CLI-only).
   and 1 tweak(s) routed to the mandatory pre-flight
   and 4 CLI-only rollback entries (rollback is never an install action)
   (option names are checkboxes or the Desktop/Laptop form factor). Function

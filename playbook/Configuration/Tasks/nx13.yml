@@ -7,7 +7,7 @@
 ---
 title: 'NEXTRIX NX13 - Privacy & Telemetry'
 description: >
-  Generated from registry/NX13.json: 14 selectable tweak option(s)
+  Generated from registry/NX13.json: 18 selectable tweak option(s)
   (option names are checkboxes or the Desktop/Laptop form factor). Function
   actions run the journaled NxCore engine; registry actions run the journaled
   Invoke-NxRegistryTweak pipeline (capture -> journal -> apply -> verify), never a raw engine write.
@@ -103,16 +103,64 @@ actions:
     option: 'q-telemetry'
     weight: 2
 
-  # 'NX13-005 App permission defaults (location/camera/microphone/contacts/calendar)'
+  # 'NX13-005 Location access permission default'
   - !powerShell:
     command: |
       foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Set-NxAppPermissionDefaults -Permissions 'location','camera','microphone','contacts','calendar' -Mode 'Deny' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'SelectionPlusConfirmation'
+      Set-NxAppPermissionDefaults -Permissions 'location' -Mode 'Deny' -TweakId 'NX13-005' -TweakVersion '2' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'SelectionPlusConfirmation'
     exeDir: true
     wait: true
     runas: currentUserElevated
     errorAction: Notify
     option: 'q-location'
+    weight: 2
+
+  # 'NX13-015 Camera access permission default'
+  - !powerShell:
+    command: |
+      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
+      Set-NxAppPermissionDefaults -Permissions 'camera' -Mode 'Deny' -TweakId 'NX13-015' -TweakVersion '1' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'SelectionPlusConfirmation'
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+    errorAction: Notify
+    option: 'q-camera'
+    weight: 2
+
+  # 'NX13-016 Microphone access permission default'
+  - !powerShell:
+    command: |
+      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
+      Set-NxAppPermissionDefaults -Permissions 'microphone' -Mode 'Deny' -TweakId 'NX13-016' -TweakVersion '1' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'SelectionPlusConfirmation'
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+    errorAction: Notify
+    option: 'q-microphone'
+    weight: 2
+
+  # 'NX13-017 Contacts access permission default'
+  - !powerShell:
+    command: |
+      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
+      Set-NxAppPermissionDefaults -Permissions 'contacts' -Mode 'Deny' -TweakId 'NX13-017' -TweakVersion '1' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'SelectionPlusConfirmation'
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+    errorAction: Notify
+    option: 'q-contacts'
+    weight: 2
+
+  # 'NX13-018 Calendar access permission default'
+  - !powerShell:
+    command: |
+      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
+      Set-NxAppPermissionDefaults -Permissions 'calendar' -Mode 'Deny' -TweakId 'NX13-018' -TweakVersion '1' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'SelectionPlusConfirmation'
+    exeDir: true
+    wait: true
+    runas: currentUserElevated
+    errorAction: Notify
+    option: 'q-calendar'
     weight: 2
 
   # 'NX13-006 App launch tracking policy (non-Start_Track)'

@@ -104,8 +104,8 @@
                   },
                   {
                       "source":  "src/nxcore/functions/NX07.ps1",
-                      "sha256":  "2a59751d48f3e5a3a8c777d78dbc378fc46ba6bbfe546ac737cf80002eede2ff",
-                      "bytes":  171550,
+                      "sha256":  "ed68b89f289694e837974b6e97a14c12108c1de0083c971aa92e00eefe1495a6",
+                      "bytes":  171962,
                       "stageTo":  "Executables/NxCore/"
                   },
                   {
@@ -140,8 +140,8 @@
                   },
                   {
                       "source":  "src/nxcore/functions/NX13.ps1",
-                      "sha256":  "0706c31f343673a3f406310424f34e7b978b7e7ce6ef78623acc871d10d6a528",
-                      "bytes":  57099,
+                      "sha256":  "594b36d8ccadad1d365c57481cacef2e0a2b7aac111a64e94c9c2e46fc9501ff",
+                      "bytes":  57283,
                       "stageTo":  "Executables/NxCore/"
                   },
                   {
@@ -203,22 +203,22 @@
                            },
                            {
                                "source":  "registry/NX06.json",
-                               "sha256":  "696d591e0af9c390c40ba91f55554d99848073e075815be732a5dba6cb7d91eb",
-                               "bytes":  50781
+                               "sha256":  "97e88ddf66b3f60c9299edcc84a925712dd5ee2877182b4e42714d40845eb5a6",
+                               "bytes":  50779
                            },
                            {
                                "source":  "registry/NX07.json",
-                               "sha256":  "5cbff76085cb27031e1f9e8051ac3e411046b4ca86b04fbf5d4db897f195ae70",
-                               "bytes":  84472
+                               "sha256":  "2db7d6f277e40e77f780af2f23293303396f00668ceb70d5f23257cfe1bd0633",
+                               "bytes":  84781
                            },
                            {
                                "source":  "registry/NX08.json",
-                               "sha256":  "0c3251ea69bcdec6ae985cef600b360711d5c2d24c2fc3c7bdd78fd457b59e18",
-                               "bytes":  41140
+                               "sha256":  "d28f94e3b86923a7c2a84ac7ee1a6cfcd46bf58747729504c4301f4f4e28381d",
+                               "bytes":  41139
                            },
                            {
                                "source":  "registry/NX09.json",
-                               "sha256":  "661c2486d558b309032ea37cbb1f73ecb1aed05100c6678185c9281834fa1bcb",
+                               "sha256":  "da72215d36dd13083757d94b16892df61beece6aafe65e2fe2f8c8a4e4c5cf93",
                                "bytes":  52243
                            },
                            {
@@ -238,8 +238,8 @@
                            },
                            {
                                "source":  "registry/NX13.json",
-                               "sha256":  "8cd2e3ed82eb99cd87e363f466efe0c16957910a73bf69bf019224db4d46c061",
-                               "bytes":  64672
+                               "sha256":  "064c199e6e576fd7a17f45778b769d2e4768e0a0b9850e6da8fff9e82f6a4bff",
+                               "bytes":  80681
                            },
                            {
                                "source":  "registry/NX14.json",

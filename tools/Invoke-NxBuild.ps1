@@ -601,17 +601,21 @@ $model = @{
 
 # ---------------------------------------------------------------- UI model
 # The AME wizard is a selection surface, not a tweak browser. The approved
-# Prompt 2 surface is ten explicit checkboxes on three pages plus the Desktop/
+# surface is fourteen explicit checkboxes on four pages plus the Desktop/
 # Laptop radio page. Every checkbox owns an explicit id allowlist: category
 # defaults were removed so a future registry entry cannot silently join a
 # checkbox. Unmapped and presetExcluded entries stay CLI-only.
 # AME rules enforced below: CheckboxPage Description 50-85 chars, Option Text
-# <= 40 chars, max 4 options per page, hard 4-page budget, all unchecked.
+# <= 40 chars, max 4 options per page, max 8 pages, all unchecked.
 $UiBundles = [ordered]@{
     'q-activity'    = @{ text = 'Activity history';               ids = @('NX13-002','NX13-006') }
     'q-telemetry'   = @{ text = 'Telemetry & diagnostics';        ids = @('NX13-004','NX13-008','NX13-009') }
     'q-ads'         = @{ text = 'Advertising & tailored content'; ids = @('NX13-001','NX13-003','NX13-007') }
-    'q-location'    = @{ text = 'Location & app permissions';     ids = @('NX13-005') }
+    'q-location'    = @{ text = 'Block location access';         ids = @('NX13-005') }
+    'q-camera'      = @{ text = 'Camera access';                  ids = @('NX13-015') }
+    'q-microphone'  = @{ text = 'Microphone access';              ids = @('NX13-016') }
+    'q-contacts'    = @{ text = 'Contacts access';                ids = @('NX13-017') }
+    'q-calendar'    = @{ text = 'Calendar access';                ids = @('NX13-018') }
     'q-suggestions' = @{ text = 'Suggested apps & tips';          ids = @('NX01-003') }
     'q-visual'      = @{ text = 'Visual effects';                 ids = @('NX15-001','NX15-002','NX15-003') }
     'q-bgapps'      = @{ text = 'Background apps';                ids = @('NX01-008') }
@@ -619,7 +623,7 @@ $UiBundles = [ordered]@{
     'q-delivery'    = @{ text = 'Delivery Optimization';          ids = @('NX01-011') }
     'q-storage'     = @{ text = 'Storage Sense policy';           ids = @('NX06-004') }
 }
-if ($UiBundles.Count -ne 10) { throw "UI: expected 10 checkboxes, found $($UiBundles.Count)" }
+if ($UiBundles.Count -ne 14) { throw "UI: expected 14 checkboxes, found $($UiBundles.Count)" }
 $UiIdToBundle = @{}
 foreach ($b in $UiBundles.Keys) {
     foreach ($id in @($UiBundles[$b].ids)) {
@@ -637,33 +641,144 @@ $UiFormFactorOptions = @(
     @{ name = 'ff-laptop';  text = 'Laptop' }
 )
 $UiFormFactorDefault = 'ff-desktop'
-$UiFormFactorDescription = 'Desktop gets Ultimate Performance; Laptop gets battery and thermal tweaks.'
+$UiFormFactorDescription = 'Desktop: creates Ultimate Performance plan. Laptop: USB power, lid-close.'
+# P0-2: the automatic (force-included) laptop profile carries ONLY the two mutating
+# tweaks below. Diagnostics (modificationType 'none') stay mapped - they are
+# read-only and must remain available to laptop users. Battery/thermal/hybrid-
+# graphics mutations are CLI-only and never automatic (no wizard option exists for
+# them), which is exactly what the radio description states.
 $UiFormFactor = @{
-    'NX04-008' = 'ff-laptop'   # hybrid graphics routing (laptop)
-    'NX06-012' = 'ff-laptop'   # storage D3 in Modern Standby (laptop)
-    'NX07-002' = 'ff-laptop'   # adapter power management (laptop)
-    'NX07-012' = 'ff-laptop'   # Wi-Fi roaming aggressiveness (laptop)
-    'NX07-015' = 'ff-laptop'   # Wi-Fi transmit power (laptop)
-    'NX08-006' = 'ff-laptop'   # Bluetooth power policy (laptop)
-    'NX09-004' = 'ff-laptop'   # PCIe ASPM AC/DC policy (laptop)
     'NX09-005' = 'ff-laptop'   # USB selective suspend AC/DC (laptop)
     'NX09-010' = 'ff-laptop'   # lid-close behavior (laptop)
-    'NX09-011' = 'ff-laptop'   # OEM battery conservation report (laptop)
-    'NX09-015' = 'ff-laptop'   # battery report (laptop)
-    'NX10-007' = 'ff-laptop'   # AC/DC thermal report (laptop)
+    'NX09-011' = 'ff-laptop'   # OEM battery conservation report (read-only)
+    'NX09-015' = 'ff-laptop'   # battery report (read-only)
+    'NX10-007' = 'ff-laptop'   # AC/DC thermal report (read-only)
+    'NX04-008' = 'ff-laptop'   # hybrid graphics report (read-only; un-gating is P1-11)
     'NX09-002' = 'ff-desktop'  # Ultimate Performance provisioning (desktop)
 }
-# Three checkbox pages plus the form-factor page = four wizard pages (hard budget).
-# Layout 4 / 2 / 4: page 3 has two options because four is a ceiling, not a minimum.
+
+# ---------------------------------------------------------------------------
+# P0 fail-closed UI guards. Every guard throws, and a thrown script exits
+# non-zero, so nothing is emitted from an inconsistent UI model.
+# ---------------------------------------------------------------------------
+$tweakById = @{}
+foreach ($t in $allTweaks) { if (Test-NxProp $t 'id') { $tweakById[[string]$t.id] = $t } }
+
+# P0-1: each AppPrivacy capability is its own single-capability registry entry and
+# its own checkbox. Checked = force-deny (2); an unchecked option is never emitted,
+# so nothing is written and Windows stays user-controlled (never force-allow).
+# Value = the capability key; the wizard option is 'q-<capability>'.
+$UiPermissionTargets = [ordered]@{
+    'NX13-005' = 'location'
+    'NX13-015' = 'camera'
+    'NX13-016' = 'microphone'
+    'NX13-017' = 'contacts'
+    'NX13-018' = 'calendar'
+}
+foreach ($cap in @($UiPermissionTargets.Keys)) {
+    $capId = [string]$cap
+    $capName = [string]$UiPermissionTargets[$cap]
+    $capBundle = 'q-' + $capName
+    if (-not $tweakById.ContainsKey($capId)) { throw "UI: permission capability $capId is missing from the registry (each capability needs its own entry)" }
+    if (-not $UiBundles.Contains($capBundle)) { throw "UI: permission capability $capId has no wizard option ('$capBundle' is not a bundle)" }
+    $capIds = @($UiBundles[$capBundle].ids)
+    if ($capIds.Count -ne 1 -or [string]$capIds[0] -ne $capId) {
+        throw "UI: permission option '$capBundle' must target exactly one capability ($capId); found [$($capIds -join ', ')]"
+    }
+    $capLabel = [string]$UiBundles[$capBundle].text
+    if ([string]::IsNullOrWhiteSpace($capLabel) -or $capLabel.Length -gt 40) { throw "UI: permission option text '$capLabel' must be 1-40 characters" }
+
+    # Journal identity + scope guard (P0 security fix): the entry must be exactly one
+    # Set-NxAppPermissionDefaults call for exactly this capability with mode Deny, and
+    # it must pass its OWN id/version so journal entries and rollback target the right
+    # tweak. A registry edit can therefore never widen a checkbox or misfile a journal.
+    $capEntry = $tweakById[$capId]
+    $capVersion = '1'
+    if (Test-NxProp $capEntry 'version') { $capVersion = [string]$capEntry.version }
+    $capActions = @()
+    if ((Test-NxProp $capEntry 'apply') -and ($null -ne $capEntry.apply) -and (Test-NxProp $capEntry.apply 'actions')) { $capActions = @($capEntry.apply.actions) }
+    if ($capActions.Count -ne 1) { throw "UI: permission capability $capId must declare exactly one apply action; found $($capActions.Count)" }
+    $capAction = $capActions[0]
+    $capType = ''
+    if (Test-NxProp $capAction 'type') { $capType = [string]$capAction.type }
+    if ($capType -ne 'function') { throw "UI: permission capability $capId must use a function action; found type '$capType'" }
+    $capFn = ''
+    if (Test-NxProp $capAction 'function') { $capFn = [string]$capAction.function }
+    if ($capFn -ne 'Set-NxAppPermissionDefaults') { throw "UI: permission capability $capId must call Set-NxAppPermissionDefaults; found '$capFn'" }
+    $capParams = $null
+    if (Test-NxProp $capAction 'parameters') { $capParams = $capAction.parameters }
+    # Journal root and approval evidence are supplied by the generator (journal-first
+    # invariant, ADR-006). A registry-only edit must not be able to redirect the
+    # journal or spoof the approval label through declared parameters.
+    if ($null -ne $capParams) {
+        foreach ($capProp in @($capParams.PSObject.Properties)) {
+            $capPropName = ([string]$capProp.Name).ToLowerInvariant()
+            if (@('journalroot', 'journalpath', 'approved', 'approval') -contains $capPropName) {
+                throw "UI: permission capability $capId may not override the journal root or approval (parameter '$($capProp.Name)' is generator-supplied)"
+            }
+        }
+    }
+    $capPerms = @()
+    if ($null -ne $capParams -and (Test-NxProp $capParams 'permissions')) { $capPerms = @($capParams.permissions) }
+    if ($capPerms.Count -ne 1 -or [string]$capPerms[0] -ne $capName) {
+        throw "UI: permission capability $capId must target exactly one permission ('$capName'); found [$($capPerms -join ', ')]"
+    }
+    $capMode = ''
+    if ($null -ne $capParams -and (Test-NxProp $capParams 'mode')) { $capMode = [string]$capParams.mode }
+    if ($capMode -ne 'Deny') { throw "UI: permission capability $capId must use mode 'Deny'; found '$capMode'" }
+    $capTweakId = ''
+    if ($null -ne $capParams -and (Test-NxProp $capParams 'tweakId')) { $capTweakId = [string]$capParams.tweakId }
+    if ($capTweakId -cne $capId) {
+        throw "UI: permission capability $capId must pass -TweakId '$capId' (journal identity); found '$capTweakId'"
+    }
+    $capTweakVersion = ''
+    if ($null -ne $capParams -and (Test-NxProp $capParams 'tweakVersion')) { $capTweakVersion = [string]$capParams.tweakVersion }
+    if ($capTweakVersion -cne $capVersion) {
+        throw "UI: permission capability $capId must pass -TweakVersion '$capVersion' (matches its registry version); found '$capTweakVersion'"
+    }
+}
+
+# P0-2: banned mutating tweaks must be absent from every force-include/pre-check path.
+$UiLaptopBanned = @('NX06-012', 'NX07-002', 'NX07-012', 'NX07-015', 'NX08-006', 'NX09-004')
+foreach ($bannedId in $UiLaptopBanned) {
+    if ($UiFormFactor.ContainsKey($bannedId) -or $UiIdToBundle.ContainsKey($bannedId)) {
+        throw "UI: $bannedId must not be force-included (automatic laptop profile / pre-check path); it is available only as an explicit manual tweak"
+    }
+}
+# Each form factor force-includes a pinned MUTATING set (read-only diagnostics are
+# exempt: modificationType 'none' and they stay available to both profiles).
+$UiFormFactorMutatingRequired = [ordered]@{
+    'ff-laptop'  = @('NX09-005', 'NX09-010')
+    'ff-desktop' = @('NX09-002')
+}
+foreach ($ffName in @($UiFormFactorMutatingRequired.Keys)) {
+    $ffMutating = @()
+    foreach ($ffId in @($UiFormFactor.Keys)) {
+        if ([string]$UiFormFactor[$ffId] -ne [string]$ffName) { continue }
+        if (-not $tweakById.ContainsKey([string]$ffId)) { throw "UI: $ffName profile references unknown tweak '$ffId'" }
+        $ffModType = 'none'
+        if (Test-NxProp $tweakById[[string]$ffId] 'modificationType') { $ffModType = [string]$tweakById[[string]$ffId].modificationType }
+        if ($ffModType -ne 'none') { $ffMutating += [string]$ffId }
+    }
+    $ffMutating = @($ffMutating | Sort-Object)
+    $ffRequired = @($UiFormFactorMutatingRequired[$ffName] | Sort-Object)
+    if (($ffMutating -join ',') -ne ($ffRequired -join ',')) {
+        throw "UI: the automatic $ffName profile must force-include exactly [$($ffRequired -join ', ')] as mutating tweaks; found [$($ffMutating -join ', ')]"
+    }
+}
+# Four checkbox pages plus the form-factor page = five wizard pages (AME ceiling 8).
+# Layout 4 / 2 / 4 / 4: page 2 has two options because four is a ceiling, not a minimum.
 # AME runtime limit: a CheckboxPage carrying TopLine/BottomLine may have at most
-# 3 options. The approved 4/2/4 layout and four-page budget leave no room to split,
-# so checkbox pages emit no TopLine; their `01`/`02`/`03` names live in the docs.
+# 3 options. No checkbox page emits a TopLine/BottomLine; their `01`/`02`/`03`
+# names live in the docs.
 $UiPages = @(
     @{ desc = 'Limits what Windows collects, personalizes and shares with Microsoft.'; bundles = @('q-activity','q-telemetry','q-ads','q-location') }
     @{ desc = 'Turns off promoted app suggestions and reduces visual effects.'; bundles = @('q-suggestions','q-visual') }
     @{ desc = 'Limits background apps, services, update sharing and storage cleanup.'; bundles = @('q-bgapps','q-services','q-delivery','q-storage') }
+    @{ desc = 'Force-denies these permissions to packaged apps for all users; tick to block.'; bundles = @('q-camera','q-microphone','q-contacts','q-calendar') }
 )
-if ($UiPages.Count -ne 3) { throw "UI: expected 3 checkbox pages, found $($UiPages.Count)" }
+if ($UiPages.Count -ne 4) { throw "UI: expected 4 checkbox pages, found $($UiPages.Count)" }
+if (($UiPages.Count + 1) -gt 8) { throw "UI: $($UiPages.Count + 1) wizard pages exceeds the AME 8-page ceiling" }
 $placedBundles = @()
 foreach ($p in $UiPages) {
     if (@($p.bundles).Count -gt 4) { throw "UI: page '$($p.desc)' exceeds 4 options" }
@@ -759,7 +874,7 @@ foreach ($c in $categories) {
         $groupId = 'not-in-surface'
         if ($isMapped) { $groupId = [string]$UiIdToBundle[[string]$t.id] }
         $wizardInclude = $isMapped
-        $excludeReason = 'not in the approved 10-option surface (CLI-only)'
+        $excludeReason = 'not in the approved 14-option surface (CLI-only)'
         if ($isMapped) { $excludeReason = '' }
         if ([bool]$t.presetExcluded) {
             $wizardInclude = $false
@@ -1051,7 +1166,7 @@ function New-NxPlaybookConf($Model) {
 
     # Checkbox pages (see $UiBundles/$UiPages). AME rules enforced:
     # CheckboxPage Description 50-85 chars, short option Text, max 4 options/page,
-    # hard 4-page budget (1 form-factor page + 3 selection pages), all unchecked.
+    # 5 pages (1 form-factor + 4 selection, AME ceiling 8), all unchecked.
     $includedBundles = @()
     $checkboxCount = 0
     foreach ($page in $UiPages) {
@@ -1087,14 +1202,14 @@ function New-NxPlaybookConf($Model) {
         $L.Add('            </Options>')
         $L.Add('        </CheckboxPage>')
     }
-    if ($checkboxCount -ne 10) { throw "UI: emitted $checkboxCount checkboxes, expected 10" }
+    if ($checkboxCount -ne 14) { throw "UI: emitted $checkboxCount checkboxes, expected 14" }
     $allowedUiOptions = @($includedBundles) + @($UiFormFactorOptions | ForEach-Object { [string]$_.name })
     foreach ($cat in $Model.categories) {
         foreach ($e in @($cat.selectable | Where-Object { $_.wizardInclude })) {
             if ($allowedUiOptions -notcontains [string]$e.groupOption) { throw "UI: $($e.tweak.id) mapped to option '$($e.groupOption)' which is on no page" }
         }
     }
-    if ($pageNo -gt 4) { throw "UI page count $pageNo exceeds the 4-page budget" }
+    if ($pageNo -gt 5) { throw "UI page count $pageNo exceeds the 5-page budget (AME ceiling 8)" }
 
     # Rollback is intentionally NOT a wizard page: undoing applied changes is a
     # CLI action (Invoke-NxRollback through the bundled NxCore), not something a
@@ -1217,7 +1332,7 @@ function New-NxCategoryYml($Model, $Cat) {
     $L.Add('title: ' + (ConvertTo-NxYq ("NEXTRIX $($Cat.name) - $($Cat.categoryName)")))
     $L.Add('description: >')
     $L.Add("  Generated from registry/$($Cat.file): $nSel selectable tweak option(s)")
-    if ($nEmit -eq 0) { $L.Add('  No wizard-visible actions in the approved ten-checkbox surface (CLI-only).') }
+    if ($nEmit -eq 0) { $L.Add('  No wizard-visible actions in the approved fourteen-checkbox surface (CLI-only).') }
     if ($nPf -gt 0) { $L.Add("  and $nPf tweak(s) routed to the mandatory pre-flight") }
     if ($nRb -gt 0) { $L.Add("  and $nRb CLI-only rollback entries (rollback is never an install action)") }
     $L.Add('  (option names are checkboxes or the Desktop/Laptop form factor). Function')

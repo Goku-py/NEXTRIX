@@ -42,19 +42,17 @@ actions:
   #    no wizard-visible actions in the approved surface; task file not referenced (0 pre-flight, 0 CLI-only rollback).
 
   # 2.7) Category NX06 (Storage & Filesystem) - wave position 7
-  #    2 wizard-visible option(s) of 13 selectable; 0 routed to the pre-flight, 0 CLI-only rollback entries (not applied).
+  #    1 wizard-visible option(s) of 13 selectable; 0 routed to the pre-flight, 0 CLI-only rollback entries (not applied).
   - !task: {path: 'Tasks/nx06.yml'}
 
   # 2.8) Category NX07 (Network Optimization) - wave position 8
-  #    3 wizard-visible option(s) of 22 selectable; 0 routed to the pre-flight, 0 CLI-only rollback entries (not applied).
-  - !task: {path: 'Tasks/nx07.yml'}
+  #    no wizard-visible actions in the approved surface; task file not referenced (0 pre-flight, 0 CLI-only rollback).
 
   # 2.9) Category NX08 (Input & Peripherals) - wave position 9
-  #    1 wizard-visible option(s) of 8 selectable; 0 routed to the pre-flight, 0 CLI-only rollback entries (not applied).
-  - !task: {path: 'Tasks/nx08.yml'}
+  #    no wizard-visible actions in the approved surface; task file not referenced (0 pre-flight, 0 CLI-only rollback).
 
   # 2.10) Category NX09 (Power Management) - wave position 10
-  #    6 wizard-visible option(s) of 15 selectable; 0 routed to the pre-flight, 0 CLI-only rollback entries (not applied).
+  #    5 wizard-visible option(s) of 15 selectable; 0 routed to the pre-flight, 0 CLI-only rollback entries (not applied).
   - !task: {path: 'Tasks/nx09.yml'}
 
   # 2.11) Category NX10 (Thermal Management) - wave position 11
@@ -69,7 +67,7 @@ actions:
   #    no wizard-visible actions in the approved surface; task file not referenced (0 pre-flight, 0 CLI-only rollback).
 
   # 2.14) Category NX13 (Privacy & Telemetry) - wave position 14
-  #    9 wizard-visible option(s) of 14 selectable; 0 routed to the pre-flight, 0 CLI-only rollback entries (not applied).
+  #    13 wizard-visible option(s) of 18 selectable; 0 routed to the pre-flight, 0 CLI-only rollback entries (not applied).
   - !task: {path: 'Tasks/nx13.yml'}
 
   # 2.15) Category NX14 (Security Configuration) - wave position 15

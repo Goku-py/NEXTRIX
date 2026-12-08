@@ -25,18 +25,6 @@ actions:
     option: 'ff-desktop'
     weight: 2
 
-  # 'NX09-004 PCIe ASPM link policy'
-  - !powerShell:
-    command: |
-      foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Set-NxPcieAspm -AcValue 0 -DcValue 0 -SchemeGuid 'SCHEME_CURRENT' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
-    exeDir: true
-    wait: true
-    runas: currentUserElevated
-    errorAction: Notify
-    option: 'ff-laptop'
-    weight: 2
-
   # 'NX09-005 USB selective suspend policy'
   - !powerShell:
     command: |
