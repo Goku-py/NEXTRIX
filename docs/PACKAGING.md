@@ -1,6 +1,6 @@
 # NEXTRIX - Release Packaging
 
-**Status:** v0.1 (Phase 6 / Wave 5) - tooling implemented and validated; owner-side `.apbx` creation remains a documented manual step.
+**Status:** v0.1 (Phase 6 / Wave 5) - tooling implemented and validated; owner-side `.apbx` creation remains a documented manual step. Public release requires the gate in **§12**.
 **Owners:** `tools/New-NxPackage.ps1` and this document (W5-B). The playbook generator (`tools/Invoke-NxBuild.ps1`) and the generated `playbook/` tree are owned by W1-B; the registry is authored by the category workstreams.
 **Scope:** how to turn the registry into a verified AME Wizard release package, and what that package does and does not claim.
 
@@ -85,7 +85,7 @@ What the tool does:
 7. Writes `PACKAGING-NOTES.txt`, then `SHA256SUMS.txt` over every staged file except itself.
 8. Writes `<OutDir>\NEXTRIX-v<v>-inspect.zip` with `Compress-Archive` for content review. **This zip is not the playbook container.**
 
-### Staging layout (v0.6.0 measured 2026-11-23)
+### Staging layout (example tree, v0.6.0)
 
 ```text
 build/package/NEXTRIX-v0.6.0/
@@ -103,7 +103,7 @@ build/package/NEXTRIX-v0.6.0/
   SHA256SUMS.txt
 ```
 
-Measured counts for v0.6.0: 56 files staged, 55 SHA256SUMS entries, 28 engine modules, 27 engine hashes matched the manifest, 0 mismatches, 1 unpinned file (`src/nxsession/NX18.ps1`).
+Measured counts (package dry-run, 2026-12-08): 58 files staged (56 before `SHA256SUMS.txt`), 57 `SHA256SUMS` entries, 28 engine modules, 28 engine hashes matched the manifest, 0 mismatches, 0 unpinned, 0 missing. Historical, for comparison only: the v0.6.0 measurement on 2026-11-23 recorded 56 files / 55 sums / 27 matched / 1 unpinned file (`src/nxsession/NX18.ps1`), since resolved.
 
 ---
 
@@ -156,7 +156,7 @@ Rules:
 
 ## 6. Step 6 - install through AME Wizard
 
-1. Obtain AME Wizard from its official source. The build NEXTRIX is tested against is **AME Beta v0.8.4** (pinned in testing records, ADR-006); schema drift is tracked against the official changelog.
+1. Obtain AME Wizard from its official source. NEXTRIX is tested against the **latest official beta** recorded in the current release's notes (baseline **0.8.4, last-known-good**; fall back to it if the §12 gate fails); schema drift is tracked against the official changelog.
 2. Load `NEXTRIX-v<v>.apbx` in the wizard. Confirm the playbook title/version shown by the wizard matches the release.
 3. Satisfy the declared requirements: `Internet` and `PluggedIn`. The playbook deliberately declares no `DefenderToggled`, `NoAntivirus` or `UCPDDisabled` requirement, and `UseKernelDriver` is `false`.
 4. The wizard runs the mandatory pre-flight first: journal initialization, hardware/build reports, a System Restore point and targeted backups. A pre-flight failure halts the playbook (capture-completeness gate).
@@ -174,7 +174,7 @@ Owner-facing limitations to state honestly:
 
 | Platform fact | Consequence | NEXTRIX compensation |
 |---|---|---|
-| AME Wizard is an unsigned beta (v0.8.4 at decision time) | Windows and users cannot authenticate the wizard binary by publisher | Pin the tested wizard build in testing records; publish this disclosure; keep NEXTRIX artifacts hash-pinned and inspectable |
+| AME Wizard is an unsigned beta (latest official beta, re-tested per release; 0.8.4 last-known-good) | Windows and users cannot authenticate the wizard binary by publisher | Record the tested wizard build per release; fall back to 0.8.4 if the release gate fails; publish this disclosure; keep NEXTRIX artifacts hash-pinned and inspectable |
 | The wizard's official instructions require Defender exclusions and it may be flagged as a "Trojan Script" | Following them weakens endpoint protection during install | NEXTRIX never adds exclusions or asks the user to disable security features; requirements stay `Internet` + `PluggedIn` |
 | `.apbx` fixed-password encryption has AV-scan evasion as its documented upstream purpose | Content is opaque to scanners | Publish the full playbook/NxCore contents, hash-pin every file, and use the container only for platform compatibility - no NEXTRIX code obfuscation or evasion |
 | Playbook "verified" status is discretionary (Discord/Telegram) and lost on modification | Users cannot rely on a platform trust badge | Claim no verified status; point users at `SHA256SUMS.txt` and the public repository instead |
@@ -247,3 +247,26 @@ This is a packaging workaround, not a generator change. If W1-B later makes the 
 - Change `tools/New-NxPackage.ps1` or this document as one unit; packaging behavior and its disclosure must not drift.
 - Changing the engine file list, the loader contract, or the `.apbx` convention requires a coordinator note and a regenerated package.
 - Every release package must report: staging path, file count, engine count, manifest hash sync, SHA256SUMS count, and the exact owner archive command.
+
+---
+
+## 12. ToS and release gate (owner)
+
+Run this before every public release. It is deliberately manual: the platform's terms, verification rules and beta builds change without notice, and nothing in the tooling can detect a policy change. Record the outcome here (add a dated line under this section) and mirror the platform findings into `docs/LICENSING_REVIEW.md` §6.
+
+Checklist, in order:
+
+1. **Platform terms still absent or changed.** Fetch `https://ameliorated.io/terms`, `/eula`, `/privacy` and `https://docs.amelabs.net/sitemap.xml`. If a licence/EULA has been published since 2026-12-08, **stop** and read it before releasing; the "EULA unpublished" disclosure in `README.md` and `KNOWN_ISSUES.md` must then be corrected.
+2. **Verification rules unchanged.** Re-read `https://docs.amelabs.net/developers/verification.html`. Confirm whether a `ProductCode` is required (it also requires submission to `@actrons` / `@styris_ame`) and whether the discretionary criteria changed.
+3. **Security-exceptions page unchanged.** Re-read `https://docs.amelabs.net/guides/security-exceptions.html`. NEXTRIX still adds no AV exclusions and still links only; if AME now signs the wizard, update the unsigned-beta disclosure.
+4. **Repository and licence inventory.** Re-check `https://github.com/Ameliorated-LLC`: any new MIT component NEXTRIX references needs an entry in `THIRD-PARTY-NOTICES.md`; any change to a repository's licence invalidates the `docs/LICENSING_REVIEW.md` table.
+5. **Latest official beta and hash.** Identify the current official AME beta (the AME beta channel is the only source NEXTRIX accepts). Record its version and SHA-256 in the release notes. If no build can be verified, use **0.8.4 (last-known-good)** and say so in the notes.
+6. **No AME binary in the artifact.** Scan the staging tree and the final `.apbx` for any AME, AME Wizard, engine or vendor payload. Expected: zero executables. Any hit blocks the release — NEXTRIX distributes no third-party binary.
+7. **AME load test.** Load the built `.apbx` in the recorded beta, confirm the version/title shown by the wizard, that the expected pages render, and that pre-flight behaves. A load failure means fall back to 0.8.4, or pause the release.
+8. **Decision: proceed or pause.** Write the decision (proceed / pause / fall back to 0.8.4) with the date, the tested AME version and the reason. A pause is a valid outcome; do not release on an unverified platform state.
+9. **ProductCode timing.** Omit `ProductCode` from the hotfix build. Add it only when verification is actually being submitted, and only after step 2 confirms the current requirement.
+10. **Artifact publication.** Publish via a manual GitHub Release: the `.apbx`, its SHA-256, `SHA256SUMS.txt`, and the source tree for the tag. No auto-updater, no floating download, no third-party file host.
+11. **Support boundary.** Release notes state that support is NEXTRIX-only in this repository — not the AME project, not Ameliorated, not the reference playbooks' authors.
+
+Historical baseline recorded here: 2026-12-08 — checks 1–4 executed (all findings in `docs/LICENSING_REVIEW.md` §6); no release published from this run; tested AME version 0.8.4 (last-known-good).
+

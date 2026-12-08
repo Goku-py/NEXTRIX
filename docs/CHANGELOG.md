@@ -2,6 +2,17 @@
 
 All notable changes to the NEXTRIX repository. Dates are ISO. Statuses follow the verification ladder in `TWEAK_CLASSIFICATION.md`.
 
+## 2026-12-08 - Compliance baseline (Unreleased)
+
+Documentation and licensing only. No code, registry entry, generated playbook file or tooling was modified, and no build or test was run for this entry.
+
+- **Repository licence resolved (PD-6):** MIT, `Copyright (c) 2026 NEXTRIX contributors`. NEXTRIX is free and non-commercial.
+- **`THIRD-PARTY-NOTICES.md` created:** MIT notices for the AME components NEXTRIX references (`trusted-uninstaller-cli`, `appfetch`, `jumper`) plus WinUtil and Sophia Script, and a reference-only table for AtlasOS, SynToolkit, UltraOS, SapphireOS, XOS, ReviOS, SynergyOS, Vain, FSOS-X and Hone. States that no GPL/CC code was copied and no third-party binary is bundled.
+- **`README.md` gains a "Licensing & platform" section:** MIT, not affiliated with or endorsed by Ameliorated, unverified unless accepted, runtime EULA unpublished and accepted by the user, `.apbx` fixed-password convention, AME unsigned beta with the official security-exceptions link, NEXTRIX authors no AV exclusions, NEXTRIX-only support, tested AME version recorded per release (0.8.4 last-known-good), and source + `SHA256SUMS` published per release.
+- **`docs/LICENSING_REVIEW.md`:** §1 corrected — only 3 of 9 public AME repositories are MIT; the six others carry no licence. §2 now says the platform's public claim is "most, not all", records the absent wizard-GUI repository and the 404 EULA/terms pages, and §5 resolves PD-6 as MIT. New §6 logs the dated 2026-12-08 live re-check with URLs.
+- **`docs/PACKAGING.md`:** new §12 release gate (terms/404 checks, verification rules, security-exceptions page, licence inventory, latest official beta + SHA-256, no-AME-binary scan, AME load test, proceed/pause/fallback decision, ProductCode timing, artifact publication, support boundary). The pinned 0.8.4 wording becomes "latest tested beta; 0.8.4 last-known-good, fall back if the gate fails".
+- **`docs/KNOWN_ISSUES.md`:** items 19–23 added — unpublished EULA/ToS, unverified platform status and the absent GUI repository, latest-beta regression risk, `Test-NX06` requiring elevation (non-admin gives a false red), and the absence of CI before Phase A.
+
 ## 2026-12-06 - Clearer page copy, no clipped lines (v0.10.2)
 
 - **Page descriptions rewritten to state the effect, not a heading.** Form factor: `Desktop gets Ultimate Performance; Laptop gets battery and thermal tweaks.` (74). Privacy: `Limits what Windows collects, personalizes and shares with Microsoft.` (69). Experience: `Turns off promoted app suggestions and reduces visual effects.` (62). Background: `Limits background apps, services, update sharing and storage cleanup.` (69).

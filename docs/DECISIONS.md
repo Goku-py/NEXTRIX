@@ -82,4 +82,4 @@ Owner-approved and pending decisions. Each ADR records context, decision, owner 
 | PD-3 | Official 26H2 build number | **RESOLVED** — 26H2 = build 26300 (four independent code sources, 2026-11-23); ADR-003 amended |
 | PD-4 | NX18 companion component delivery + auto-start model (owner consent required for any background component) | Phase 5 |
 | PD-5 | Git initialization and repo hygiene | **RESOLVED** — git initialized; official remote connected; old content removed after local mirror backup (ADR-007) |
-| PD-6 | NEXTRIX repository's own license (owner decision; note GPL-3.0 reference projects cannot be copied regardless — patterns are reimplemented, not reused) | Before first public release |
+| PD-6 | NEXTRIX repository's own license (owner decision; note GPL-3.0 reference projects cannot be copied regardless — patterns are reimplemented, not reused) | **RESOLVED (2026-12-08)** — repository license is **MIT** (`LICENSE`): maximal reuse and consistent with the project's transparency posture; GPL/CC reference code was reimplemented, never copied, so no copyleft is inherited. See `docs/LICENSING_REVIEW.md` §5 |
