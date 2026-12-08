@@ -456,9 +456,33 @@ function Resolve-NxTargetPlanGuid {
     return [pscustomobject]@{ ok = $true; guid = $guid; name = $entry[0].name; reason = $null }
 }
 
+function Get-NxPathReparseComponent {
+    <#
+        Walk every existing component of a filesystem path and return the first
+        one that is a reparse point (junction, symlink, mount point) or $null.
+        Pure inspection; never creates or writes. This is also the focused test
+        hook: point it at a path whose parent is a junction and it names it.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Path)
+    $full = [IO.Path]::GetFullPath($Path)
+    $root = [IO.Path]::GetPathRoot($full)
+    if ([string]::IsNullOrEmpty($root)) { return $null }
+    $current = $root
+    foreach ($part in ($full.Substring($root.Length) -split '[\\/]')) {
+        if ([string]::IsNullOrWhiteSpace($part)) { continue }
+        $current = Join-Path $current $part
+        $item = Get-Item -LiteralPath $current -Force -ErrorAction SilentlyContinue
+        if ($null -eq $item) { continue }
+        if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { return $current }
+    }
+    return $null
+}
+
 function Resolve-NxReportOutputPath {
     # User-chosen output folder -> timestamped report path. Creates the folder
-    # if missing (additive); refuses to overwrite an existing report file.
+    # if missing (additive); refuses to overwrite an existing report file and
+    # never writes through a junction/symlink.
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][AllowEmptyString()][string]$OutputFolder,
@@ -467,8 +491,17 @@ function Resolve-NxReportOutputPath {
     if ([string]::IsNullOrWhiteSpace($OutputFolder)) {
         throw "an output folder must be chosen (reports are never written to implicit system locations)"
     }
+    $reparse = Get-NxPathReparseComponent -Path $OutputFolder
+    if ($null -ne $reparse) {
+        throw "refusing to write a report through reparse point '$reparse' (junction/symlink) on the path to '$OutputFolder'"
+    }
     if (-not (Test-Path -LiteralPath $OutputFolder)) {
         New-Item -Path $OutputFolder -ItemType Directory -Force | Out-Null
+        # Re-check: the folder may have been raced into a junction after creation.
+        $reparse = Get-NxPathReparseComponent -Path $OutputFolder
+        if ($null -ne $reparse) {
+            throw "refusing to write a report through reparse point '$reparse' (junction/symlink) on the path to '$OutputFolder'"
+        }
     }
     if (-not (Test-Path -LiteralPath $OutputFolder -PathType Container)) {
         throw "path '$OutputFolder' exists but is not a folder"
@@ -480,6 +513,10 @@ function Resolve-NxReportOutputPath {
     $full = Join-Path $OutputFolder ("$base-$stamp$ext")
     if (Test-Path -LiteralPath $full) {
         throw "report file '$full' already exists - refusing to overwrite (timestamped names make this rare)"
+    }
+    $reparse = Get-NxPathReparseComponent -Path $full
+    if ($null -ne $reparse -and $reparse -eq $full) {
+        throw "report file '$full' is a reparse point (junction/symlink) - refusing to write through it"
     }
     return [pscustomobject]@{ folder = $OutputFolder; filePath = $full }
 }
@@ -558,8 +595,8 @@ function Set-NxPlanSettingValue {
         [Parameter(Mandatory)][string]$JournalRoot,
         [Parameter(Mandatory)][string]$SubgroupGuid,
         [Parameter(Mandatory)][string]$SettingGuid,
-        [Parameter(Mandatory)][AllowNull()][int]$AcIndex,      # $null = leave the AC plane untouched
-        [Parameter(Mandatory)][AllowNull()][int]$DcIndex,      # $null = leave the DC plane untouched
+        [System.Nullable[int]]$AcIndex,      # null = leave the AC plane untouched
+        [System.Nullable[int]]$DcIndex,      # null = leave the DC plane untouched
         [string]$SchemeGuid = 'SCHEME_CURRENT',
         [string]$TweakVersion = '1',
         [string]$Approval = 'Selection',
@@ -626,16 +663,21 @@ function Set-NxPlanSettingValue {
         if ($acTouched) { Invoke-NxPowerCfg -PowerCfgArgs @('/setacvalueindex', $resolvedGuid, $SubgroupGuid, $SettingGuid, [string]$AcIndex) -RequireSuccess | Out-Null }
         if ($dcTouched) { Invoke-NxPowerCfg -PowerCfgArgs @('/setdcvalueindex', $resolvedGuid, $SubgroupGuid, $SettingGuid, [string]$DcIndex) -RequireSuccess | Out-Null }
         $check = Get-NxPowerSettingValue -SchemeGuid $resolvedGuid -SubgroupGuid $SubgroupGuid -SettingGuid $SettingGuid
-        $verified = ($check.parseOk -and $check.found -and [int64]$check.acIndex -eq $newAc -and [int64]$check.dcIndex -eq $newDc)
+        # Verify ONLY the planes we touched: an untouched plane is the user's
+        # concurrent state and must never fail the tweak or be rolled back.
+        $verified = ($check.parseOk -and $check.found)
+        if ($verified -and $acTouched) { $verified = ([int64]$check.acIndex -eq $newAc) }
+        if ($verified -and $dcTouched) { $verified = ([int64]$check.dcIndex -eq $newDc) }
         Add-NxJournalEntry -Path $JournalRoot -TweakId $TweakId -TweakVersion $TweakVersion -Operation 'verify' -Approval $Approval -Original $original -Modified $modified -Result $(if ($verified) { 'Success' } else { 'FailedVerification' }) -Verification $(if ($verified) { 'Verified' } else { 'NotVerified' }) -Profiles $Profiles | Out-Null
         if (-not $verified) {
-            # Safe stop + best-effort restore of BOTH planes to the captured original.
+            # Safe stop + best-effort restore of ONLY the touched planes. Never
+            # rewrite an untouched plane the user may have changed concurrently.
             try {
-                Invoke-NxPowerCfg -PowerCfgArgs @('/setacvalueindex', $resolvedGuid, $SubgroupGuid, $SettingGuid, [string]$original.acIndex) | Out-Null
-                Invoke-NxPowerCfg -PowerCfgArgs @('/setdcvalueindex', $resolvedGuid, $SubgroupGuid, $SettingGuid, [string]$original.dcIndex) | Out-Null
+                if ($acTouched) { Invoke-NxPowerCfg -PowerCfgArgs @('/setacvalueindex', $resolvedGuid, $SubgroupGuid, $SettingGuid, [string]$original.acIndex) | Out-Null }
+                if ($dcTouched) { Invoke-NxPowerCfg -PowerCfgArgs @('/setdcvalueindex', $resolvedGuid, $SubgroupGuid, $SettingGuid, [string]$original.dcIndex) | Out-Null }
             } catch { }
-            Add-NxJournalEntry -Path $JournalRoot -TweakId $TweakId -TweakVersion $TweakVersion -Operation 'failed' -Approval $Approval -Original $original -Modified $modified -Result 'Failed-RestoredOriginal' -Verification 'NotRun' -ErrorInfo "post-apply re-query mismatch (AC=$($check.acIndex) DC=$($check.dcIndex), expected AC=$newAc DC=$newDc)" -Profiles $Profiles | Out-Null
-            return [pscustomobject]@{ tweakId = $TweakId; outcome = 'Failed'; reason = 'post-apply re-query mismatch; both planes restored best-effort'; steps = $steps.ToArray() }
+            Add-NxJournalEntry -Path $JournalRoot -TweakId $TweakId -TweakVersion $TweakVersion -Operation 'failed' -Approval $Approval -Original $original -Modified $modified -Result 'Failed-RestoredOriginal' -Verification 'NotRun' -ErrorInfo "post-apply re-query mismatch (AC=$($check.acIndex) DC=$($check.dcIndex), expected AC=$(if ($acTouched) { $newAc } else { '(untouched)' }) DC=$(if ($dcTouched) { $newDc } else { '(untouched)' }))" -Profiles $Profiles | Out-Null
+            return [pscustomobject]@{ tweakId = $TweakId; outcome = 'Failed'; reason = 'post-apply re-query mismatch; touched planes restored best-effort (untouched planes left alone)'; steps = $steps.ToArray() }
         }
     } catch {
         Add-NxJournalEntry -Path $JournalRoot -TweakId $TweakId -TweakVersion $TweakVersion -Operation 'failed' -Approval $Approval -Original $original -Modified $modified -Result 'Failed' -Verification 'NotRun' -ErrorInfo ([string]$_.Exception.Message) -Profiles $Profiles | Out-Null
@@ -650,8 +692,8 @@ function Set-NxPcieAspm {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string]$JournalRoot,
-        [Parameter(Mandatory)][ValidateRange(0,2)][AllowNull()][int]$AcValue,
-        [Parameter(Mandatory)][ValidateRange(0,2)][AllowNull()][int]$DcValue,
+        [ValidateRange(0,2)][System.Nullable[int]]$AcValue,
+        [ValidateRange(0,2)][System.Nullable[int]]$DcValue,
         [string]$SchemeGuid = 'SCHEME_CURRENT',
         [string[]]$Profiles = @(),
         [string]$TweakVersion = '1',
@@ -669,8 +711,8 @@ function Set-NxUsbSelectiveSuspend {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string]$JournalRoot,
-        [Parameter(Mandatory)][ValidateRange(0,1)][AllowNull()][int]$AcValue,
-        [Parameter(Mandatory)][ValidateRange(0,1)][AllowNull()][int]$DcValue,
+        [ValidateRange(0,1)][System.Nullable[int]]$AcValue,
+        [ValidateRange(0,1)][System.Nullable[int]]$DcValue,
         [string]$SchemeGuid = 'SCHEME_CURRENT',
         [string[]]$Profiles = @(),
         [string]$TweakVersion = '1',
@@ -686,8 +728,8 @@ function Set-NxDisplayTimeout {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string]$JournalRoot,
-        [Parameter(Mandatory)][ValidateRange(0,2147483647)][AllowNull()][int]$AcSeconds,
-        [Parameter(Mandatory)][ValidateRange(0,2147483647)][AllowNull()][int]$DcSeconds,
+        [ValidateRange(0,2147483647)][System.Nullable[int]]$AcSeconds,
+        [ValidateRange(0,2147483647)][System.Nullable[int]]$DcSeconds,
         [string]$SchemeGuid = 'SCHEME_CURRENT',
         [string[]]$Profiles = @(),
         [string]$TweakVersion = '1',
@@ -704,8 +746,8 @@ function Set-NxSleepTimeout {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string]$JournalRoot,
-        [Parameter(Mandatory)][ValidateRange(0,2147483647)][AllowNull()][int]$AcSeconds,
-        [Parameter(Mandatory)][ValidateRange(0,2147483647)][AllowNull()][int]$DcSeconds,
+        [ValidateRange(0,2147483647)][System.Nullable[int]]$AcSeconds,
+        [ValidateRange(0,2147483647)][System.Nullable[int]]$DcSeconds,
         [string]$SchemeGuid = 'SCHEME_CURRENT',
         [string[]]$Profiles = @(),
         [string]$TweakVersion = '1',
@@ -725,8 +767,8 @@ function Set-NxLidCloseAction {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string]$JournalRoot,
-        [Parameter(Mandatory)][ValidateRange(0,3)][AllowNull()][int]$AcValue,
-        [Parameter(Mandatory)][ValidateRange(0,3)][AllowNull()][int]$DcValue,
+        [ValidateRange(0,3)][System.Nullable[int]]$AcValue,
+        [ValidateRange(0,3)][System.Nullable[int]]$DcValue,
         [string]$SchemeGuid = 'SCHEME_CURRENT',
         [string[]]$Profiles = @(),
         [string]$TweakVersion = '1',
@@ -1498,8 +1540,12 @@ function Invoke-Nx09Rollback {
                         Add-NxJournalEntry -Path $JournalRoot -TweakId $e.tweakId -TweakVersion $e.tweakVersion -Operation 'rollback' -Approval 'RollbackRun' -Original $orig -Modified $mod -Result 'Diverged' -Verification 'NotRun' -ErrorInfo 'setting no longer present' -Profiles @($e.profiles) | Out-Null
                         break
                     }
-                    $acOurs = ([int64]$live.acIndex -eq [int64]$mod.acIndex)
-                    $dcOurs = ([int64]$live.dcIndex -eq [int64]$mod.dcIndex)
+                    # A plane the apply never requested is a true no-op here too: the
+                    # touched flags are honoured so rollback never rewrites it.
+                    $acTouched = ($null -eq $mod.PSObject.Properties['acTouched']) -or [bool]$mod.acTouched
+                    $dcTouched = ($null -eq $mod.PSObject.Properties['dcTouched']) -or [bool]$mod.dcTouched
+                    $acOurs = $acTouched -and ([int64]$live.acIndex -eq [int64]$mod.acIndex)
+                    $dcOurs = $dcTouched -and ([int64]$live.dcIndex -eq [int64]$mod.dcIndex)
                     $planeInfo = @()
                     if ($acOurs) { Invoke-NxPowerCfg -PowerCfgArgs @('/setacvalueindex', $orig.schemeGuid, $orig.subgroupGuid, $orig.settingGuid, [string]$orig.acIndex) -RequireSuccess | Out-Null; $planeInfo += "AC->$($orig.acIndex)" }
                     if ($dcOurs) { Invoke-NxPowerCfg -PowerCfgArgs @('/setdcvalueindex', $orig.schemeGuid, $orig.subgroupGuid, $orig.settingGuid, [string]$orig.dcIndex) -RequireSuccess | Out-Null; $planeInfo += "DC->$($orig.dcIndex)" }
@@ -1507,13 +1553,9 @@ function Invoke-Nx09Rollback {
                     # Per-plane honesty: a plane still ours is restored to its original
                     # index and must read back exactly; a plane the user changed after
                     # apply is reported diverged and must remain untouched (never clobbered).
-                    $acOk = $false
-                    if ($acOurs) { $acOk = ($after.found -and [int64]$after.acIndex -eq [int64]$orig.acIndex) }
-                    else         { $acOk = ($after.found -and [int64]$after.acIndex -eq [int64]$live.acIndex) }
-                    $dcOk = $false
-                    if ($dcOurs) { $dcOk = ($after.found -and [int64]$after.dcIndex -eq [int64]$orig.dcIndex) }
-                    else         { $dcOk = ($after.found -and [int64]$after.dcIndex -eq [int64]$live.dcIndex) }
-                    $divergence = (-not $acOurs) -or (-not $dcOurs)
+                    $acOk = if (-not $acTouched) { [bool]$after.found } elseif ($acOurs) { $after.found -and [int64]$after.acIndex -eq [int64]$orig.acIndex } else { $after.found -and [int64]$after.acIndex -eq [int64]$live.acIndex }
+                    $dcOk = if (-not $dcTouched) { [bool]$after.found } elseif ($dcOurs) { $after.found -and [int64]$after.dcIndex -eq [int64]$orig.dcIndex } else { $after.found -and [int64]$after.dcIndex -eq [int64]$live.dcIndex }
+                    $divergence = ($acTouched -and -not $acOurs) -or ($dcTouched -and -not $dcOurs)
                     $partial = ''
                     if ($divergence) {
                         $partial = "only-if-ours: AC ours=$acOurs (live $($live.acIndex) vs recorded modified $($mod.acIndex)), DC ours=$dcOurs (live $($live.dcIndex) vs recorded modified $($mod.dcIndex)); diverged planes left untouched"

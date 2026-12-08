@@ -14,6 +14,138 @@
     explicit approval evidence recorded in the journal.
 #>
 
+function ConvertTo-NxRegistryTargetPath {
+    <#
+        PURE: canonicalise a registry path so every HKCU alias and HKU\<sid>
+        form is classified identically. Returns hive 'HKCU' | 'HKLM' | 'HKU' |
+        'OTHER' and, for HKU paths, the explicit SID. String handling only; no
+        hive is opened or touched.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][string]$Path)
+    $p = [string]$Path
+    # Strip a provider-qualified prefix such as 'Registry::' or the longer
+    # 'Microsoft.PowerShell.Core\Registry::'.
+    $p = $p -replace '^(?i)(Microsoft\.PowerShell\.Core\\)?Registry::', ''
+    if ($p -match '^(?i)(HKCU|HKEY_CURRENT_USER)(:|\\|$)') { return [pscustomobject]@{ hive = 'HKCU'; sid = $null } }
+    if ($p -match '^(?i)(HKLM|HKEY_LOCAL_MACHINE)(:|\\|$)') { return [pscustomobject]@{ hive = 'HKLM'; sid = $null } }
+    if ($p -match '^(?i)(HKU|HKEY_USERS)(:|\\|$)') {
+        $rest = $p -replace '^(?i)(HKU|HKEY_USERS):?\\?', ''
+        $sid = $null
+        if ($rest -match '^(S-1-[0-9-]+)') { $sid = $Matches[1] }
+        return [pscustomobject]@{ hive = 'HKU'; sid = $sid }
+    }
+    return [pscustomobject]@{ hive = 'OTHER'; sid = $null }
+}
+
+function Test-NxHkcuHiveMismatch {
+    <#
+        PURE: HKCU in an elevated token can resolve to a different user's hive
+        (for example a standard user elevates with an administrator's
+        credentials). Returns the mismatch when a user-hive path cannot be
+        proven to target the current user; $null means "no evidence of a
+        mismatch" (machine hive, or target equals current). An unknown target
+        for a user-hive path is a mismatch (fail closed).
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Path,
+        [string]$CurrentSid,
+        [string]$TargetSid
+    )
+    $info = ConvertTo-NxRegistryTargetPath -Path $Path
+    if ($info.hive -ne 'HKCU' -and $info.hive -ne 'HKU') { return $null }
+    if ([string]::IsNullOrWhiteSpace($CurrentSid)) { return $null }
+    $target = $TargetSid
+    if ($info.hive -eq 'HKU') { $target = $info.sid }
+    if ([string]::IsNullOrWhiteSpace($target)) {
+        return [pscustomobject]@{ currentSid = $CurrentSid; targetSid = ''; hive = $info.hive; reason = 'unknown-target' }
+    }
+    if ($CurrentSid -eq $target) { return $null }
+    return [pscustomobject]@{ currentSid = $CurrentSid; targetSid = $target; hive = $info.hive; reason = 'different-user' }
+}
+
+function Get-NxInteractiveUserSids {
+    # Read-only: distinct owners of interactive explorer.exe processes. Empty
+    # when the interactive user cannot be determined safely (never guess).
+    [CmdletBinding()]
+    param()
+    $sids = New-Object System.Collections.Generic.List[string]
+    try {
+        foreach ($proc in @(Get-CimInstance -ClassName Win32_Process -Filter "Name = 'explorer.exe'" -ErrorAction Stop)) {
+            $owner = Invoke-CimMethod -InputObject $proc -MethodName GetOwner -ErrorAction Stop
+            if ($null -eq $owner -or $owner.ReturnValue -ne 0 -or [string]::IsNullOrWhiteSpace([string]$owner.User)) { continue }
+            $account = if ($owner.Domain) { "$($owner.Domain)\$($owner.User)" } else { [string]$owner.User }
+            try { $sid = (New-Object System.Security.Principal.NTAccount($account)).Translate([System.Security.Principal.SecurityIdentifier]).Value } catch { continue }
+            if (-not $sids.Contains($sid)) { $sids.Add($sid) }
+        }
+    } catch { }
+    return $sids.ToArray()
+}
+
+function Assert-NxHkcuHiveMatch {
+    # Refuses an HKCU/HKU write that cannot be proven to land in the current
+    # user's hive (fail closed): an empty interactive-target set, an unknown
+    # current SID, or a current SID that owns no interactive session is a
+    # refusal, never a silent allow. Multi-session hosts (RDP, fast user
+    # switching) are allowed when the current SID owns ANY target session.
+    # Machine hives are unaffected. Returns a report object; throws on refusal.
+    # -CurrentSid / -TargetSids are the test seam (inject a synthetic session).
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Path,
+        [string]$CurrentSid,
+        [string[]]$TargetSids
+    )
+    $info = ConvertTo-NxRegistryTargetPath -Path $Path
+    $report = [pscustomobject]@{ path = $Path; hive = $info.hive; currentSid = $null; targetSids = @(); matchedSid = $null; allowed = $true; reason = 'not-a-user-hive' }
+    if ($info.hive -ne 'HKCU' -and $info.hive -ne 'HKU') { return $report }
+
+    if ($PSBoundParameters.ContainsKey('CurrentSid')) {
+        $current = $CurrentSid
+    } else {
+        $current = $null
+        try { $current = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value } catch { }
+    }
+    $report.currentSid = $current
+    if ([string]::IsNullOrWhiteSpace($current)) {
+        $report.allowed = $false; $report.reason = 'unknown-current-user'
+        throw "HKCU hive unknown: cannot determine the current process user SID for '$Path'; refusing the write"
+    }
+
+    if ($PSBoundParameters.ContainsKey('TargetSids')) {
+        $targets = @($TargetSids | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) })
+    } else {
+        $targets = @(Get-NxInteractiveUserSids | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) })
+    }
+    $report.targetSids = $targets
+
+    # Allow when the current SID owns ANY interactive session. RDP and
+    # fast-user-switching can produce several explorer owners in no stable
+    # order, so comparing only $targets[0] would falsely refuse a valid write.
+    # HKU paths stay pinned to their explicit SID.
+    $mismatch = $null
+    if ($info.hive -eq 'HKU') {
+        $mismatch = Test-NxHkcuHiveMismatch -Path $Path -CurrentSid $current -TargetSid $info.sid
+    } elseif ($targets.Count -eq 0) {
+        $mismatch = [pscustomobject]@{ currentSid = $current; targetSid = ''; hive = 'HKCU'; reason = 'unknown-target' }
+    } else {
+        foreach ($t in $targets) {
+            if ([string]::Equals([string]$t, [string]$current, [System.StringComparison]::OrdinalIgnoreCase)) { $report.matchedSid = [string]$t; break }
+        }
+        if ($null -eq $report.matchedSid) {
+            $mismatch = [pscustomobject]@{ currentSid = $current; targetSid = ($targets -join ','); hive = 'HKCU'; reason = 'different-user' }
+        }
+    }
+
+    if ($null -eq $mismatch) { $report.reason = 'matches-current-user'; return $report }
+    $report.allowed = $false; $report.reason = $mismatch.reason
+    if ($mismatch.reason -eq 'unknown-target') {
+        throw "HKCU hive unknown: cannot determine the interactive user hive for '$Path' (no interactive session owner found); refusing to write into a hive that may belong to another user"
+    }
+    throw "HKCU hive mismatch: current process user SID '$($mismatch.currentSid)' does not own '$Path' (target user SIDs '$($mismatch.targetSid)'); refusing to write into another user's hive"
+}
+
 function Set-NxRegistryValue {
     [CmdletBinding()]
     param(
@@ -22,6 +154,7 @@ function Set-NxRegistryValue {
         [Parameter(Mandatory)][ValidateSet('String','ExpandString','Binary','DWord','MultiString','QWord')][string]$Kind,
         [Parameter(Mandatory)]$Value
     )
+    $null = Assert-NxHkcuHiveMatch -Path $Path
     # Never New-Item -Force an EXISTING key (deletes subkeys first - WinUtil lesson r5).
     if (-not (Test-Path $Path)) { New-Item -Path $Path -Force | Out-Null }
     $v = $Value

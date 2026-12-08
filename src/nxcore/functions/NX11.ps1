@@ -682,6 +682,7 @@ function Set-NxStartupItemState {
     $jr = Add-NxJournalEntry -Path $JournalRoot -TweakId 'NX11-001' -TweakVersion $TweakVersion -Operation 'apply' -Approval $Approval -Original $original -Modified $modified -Result 'InProgress' -Verification 'NotRun' -Profiles $Profiles
     $result.journalSeq = $jr.seq
     try {
+        $null = Assert-NxHkcuHiveMatch -Path $descriptor.ApprovedPath
         if (-not (Test-Path -LiteralPath $descriptor.ApprovedPath)) { New-Item -Path $descriptor.ApprovedPath -Force | Out-Null }
         New-ItemProperty -Path $descriptor.ApprovedPath -Name $Name -Value ([byte[]]$newBytes) -PropertyType Binary -Force | Out-Null
         $live = Capture-NxRegistryValue -Path $descriptor.ApprovedPath -Name $Name
@@ -694,6 +695,7 @@ function Set-NxStartupItemState {
         }
         # Safe stop: restore the exact original bytes, then journal the failure.
         try {
+            $null = Assert-NxHkcuHiveMatch -Path $descriptor.ApprovedPath
             if ($cap.existed) { New-ItemProperty -Path $descriptor.ApprovedPath -Name $Name -Value ([byte[]]@($cap.value)) -PropertyType Binary -Force | Out-Null }
             else { Remove-ItemProperty -Path $descriptor.ApprovedPath -Name $Name -ErrorAction Stop }
         } catch { }
@@ -2107,6 +2109,7 @@ function Invoke-Nx11Rollback {
                     $null = Add-NxJournalEntry -Path $JournalRoot -TweakId $e.tweakId -TweakVersion $e.tweakVersion -Operation 'rollback' -Approval 'RollbackRun' -Original $e.original -Modified $e.modified -Result 'Diverged' -Verification 'NotRun' -ErrorInfo 'only-if-ours: StartupApproved bytes differ' -Profiles @($e.profiles)
                     continue
                 }
+                $null = Assert-NxHkcuHiveMatch -Path $path
                 if ($e.original.existed) {
                     if (-not (Test-Path -LiteralPath $path)) { New-Item -Path $path -Force | Out-Null }
                     New-ItemProperty -Path $path -Name $name -Value ([byte[]]@($e.original.value)) -PropertyType Binary -Force | Out-Null

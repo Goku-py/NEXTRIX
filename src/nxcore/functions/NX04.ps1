@@ -132,7 +132,7 @@ function ConvertTo-NxDirectXGlobalSettingsString {
 function Assert-NxWritePipeline {
     # Journaled writes depend on the NxCore pipeline primitives; fail loudly
     # (never a silent continue) when they are not loaded.
-    foreach ($fn in @('Capture-NxRegistryValue','Add-NxJournalEntry','Test-NxConfigurationState','Set-NxRegistryValue')) {
+    foreach ($fn in @('Capture-NxRegistryValue','Add-NxJournalEntry','Test-NxConfigurationState','Set-NxRegistryValue','Assert-NxHkcuHiveMatch')) {
         if (-not (Get-Command -Name $fn -ErrorAction SilentlyContinue)) {
             throw "NX04 journaled writes require the NxCore pipeline (run Import-NxCore first); missing function: $fn"
         }
@@ -922,6 +922,7 @@ function Set-NxGpuPreference {
             if ($orig.existed) {
                 Set-NxRegistryValue -Path $path -Name $AppPath -Kind ([string]$orig.kind) -Value $orig.value
             } elseif (Test-Path $path) {
+                $null = Assert-NxHkcuHiveMatch -Path $path
                 Remove-ItemProperty -Path $path -Name $AppPath -ErrorAction SilentlyContinue
             }
             Add-NxJournalEntry -Path $JournalRoot -TweakId $TweakId -TweakVersion '1' -Operation 'failed' -Approval $Approval -Original $orig -Modified $modified -Result 'Failed-RestoredOriginal' -Verification 'NotRun' -ErrorInfo $check.reason -Profiles $Profiles | Out-Null
@@ -1013,6 +1014,7 @@ function Set-NxDirectXGlobalSetting {
             if ($orig.existed) {
                 Set-NxRegistryValue -Path $path -Name $name -Kind ([string]$orig.kind) -Value $orig.value
             } elseif (Test-Path $path) {
+                $null = Assert-NxHkcuHiveMatch -Path $path
                 Remove-ItemProperty -Path $path -Name $name -ErrorAction SilentlyContinue
             }
             Add-NxJournalEntry -Path $JournalRoot -TweakId $TweakId -TweakVersion '1' -Operation 'failed' -Approval $Approval -Original $orig -Modified $modified -Result 'Failed-RestoredOriginal' -Verification 'NotRun' -ErrorInfo $check.reason -Profiles $Profiles | Out-Null

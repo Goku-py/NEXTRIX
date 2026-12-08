@@ -1693,7 +1693,8 @@ function Invoke-NxSessionRecovery {
     <#
     .SYNOPSIS
         NX18-010: replay the restore of outstanding verified steps for
-        non-terminal session records (boot-time / manual recovery check).
+        non-terminal session records (manual recovery only - this build has no
+        boot-time automation).
     .DESCRIPTION
         Read-only until every journal it needs has been integrity-checked: if
         any journal reports integrity errors the whole recovery is refused with

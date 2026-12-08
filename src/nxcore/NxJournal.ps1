@@ -131,6 +131,21 @@ function Add-NxJournalEntry {
         [string]$ErrorInfo = '',
         [string[]]$Profiles = @()
     )
+    # Journal-first invariant hardening: never persist an apply/InProgress entry
+    # for an HKCU/HKU path that cannot be proven to target the current user's
+    # hive. Refusing HERE, before the entry is written, means a refused write
+    # leaves no stranded InProgress record for rollback to trip over.
+    if ($Operation -eq 'apply' -and $Result -eq 'InProgress' -and $null -ne $Modified) {
+        $targetType = [string]$Modified.targetType
+        $writePath = [string]$Modified.path
+        if (($targetType -eq 'registry' -or $targetType -eq 'startupApproved') -and -not [string]::IsNullOrWhiteSpace($writePath)) {
+            # NxJournal can be dot-sourced alone in unit tests; the guard lives
+            # in NxApply, so run it whenever this session loaded the engine.
+            if ($null -ne (Get-Command -Name 'Assert-NxHkcuHiveMatch' -CommandType Function -ErrorAction SilentlyContinue)) {
+                $null = Assert-NxHkcuHiveMatch -Path $writePath
+            }
+        }
+    }
     $mtx = New-Object System.Threading.Mutex($false, 'Local\NEXTRIX_Journal_v1')
     $null = $mtx.WaitOne(15000)
     try {

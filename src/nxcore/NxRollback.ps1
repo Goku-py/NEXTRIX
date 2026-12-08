@@ -20,6 +20,7 @@ function Restore-NxRegistryOriginal {
     param([Parameter(Mandatory)]$Entry)
     $orig = $Entry.original
     $path = $orig.path; $name = $orig.name
+    $null = Assert-NxHkcuHiveMatch -Path $path
     if (-not $orig.existed) {
         # Original: value absent. Remove it only if we still own it (checked by caller).
         if (Test-Path $path) {

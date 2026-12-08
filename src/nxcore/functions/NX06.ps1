@@ -26,11 +26,9 @@
         contract) and, for destructive cleanups, an explicit -Consent switch.
       - Cleanup functions are on-demand only: they report what would be deleted and
         delete nothing without consent. NEXTRIX never schedules a silent deletion.
-      - Windows Update: wuauserv/BITS/UsoSvc are on the schema never-touch list. This
-        file never disables them or changes their StartType. A temporary stop is
-        possible only with -ConsentToTemporaryServiceStop, is journaled with the exact
-        prior service states, and every stopped service is restarted in a finally
-        block (failure to restart is reported, never hidden).
+      - Windows Update: wuauserv/BITS/UsoSvc/TrustedInstaller are on the schema
+        never-touch list. This file never stops, starts, disables or reconfigures
+        them and never changes a StartType; the idle gate refuses while they run.
       - Plan-level power settings (SUB_DISK DISKIDLE, sleep/hibernate) are NX09's.
         NX06 only READS plan state for context and owns the storage-stack D3 policy
         (documented at HKLM\SYSTEM\CurrentControlSet\Control\Storage).
@@ -1199,7 +1197,7 @@ function Get-Nx06UpdateIdleVerdict {
     $reasons = New-Object System.Collections.Generic.List[string]
     foreach ($r in $PendingRebootReasons) { $reasons.Add("pending reboot: $r") }
     foreach ($p in $BusyProcesses) { $reasons.Add("servicing process running: $p") }
-    $blockingServices = @($RunningServices | Where-Object { $_ -in @('wuauserv', 'UsoSvc', 'TrustedInstaller') })
+    $blockingServices = @($RunningServices | Where-Object { $_ -in @('wuauserv', 'BITS', 'UsoSvc', 'TrustedInstaller') })
     if ($blockingServices.Count -gt 0 -and -not $AllowServiceStop) {
         foreach ($s in $blockingServices) { $reasons.Add("Windows Update service running: $s") }
     }
@@ -1264,7 +1262,7 @@ function Get-NxWindowsUpdateCacheReport {
         services      = $svcStates
         idleVerdict   = $verdict
         uncertainty   = $unc.ToArray()
-        policyNote    = 'NX06 never disables Windows Update or changes any service StartType; the cache is re-downloadable data.'
+        policyNote    = 'NX06 never disables, stops or reconfigures Windows Update services or changes any service StartType; the cache is re-downloadable data.'
     }
 }
 
@@ -1275,12 +1273,11 @@ function Clear-NxWindowsUpdateCache {
     .DESCRIPTION
         Safety chain, in order:
           1. refuse when a reboot is pending or a servicing process is running;
-          2. refuse when wuauserv/UsoSvc/TrustedInstaller are running unless
-             -ConsentToTemporaryServiceStop is explicitly given;
+          2. refuse when wuauserv/UsoSvc/TrustedInstaller are running: those
+             services are on the never-touch list and are never stopped;
           3. delete only under %SystemRoot%\SoftwareDistribution\Download, only files
              older than -MinimumAgeDays, never reparse points;
-          4. restart every service this function stopped in a finally block, verify it,
-             and never modify a StartType (asserted in the record).
+          4. never modify a StartType (asserted in the record).
         The journal records the exact prior service states and the deletion plan; the
         deletion itself is labeled irreversible (audit only). No scheduling, ever.
     #>
@@ -1289,7 +1286,6 @@ function Clear-NxWindowsUpdateCache {
         [string]$JournalRoot,
         [ValidateRange(0, 3650)][int]$MinimumAgeDays = 0,
         [switch]$Consent,
-        [switch]$ConsentToTemporaryServiceStop,
         [switch]$Approved,
         [string]$Approval = 'ExplicitConsent',
         [string[]]$Profiles = @(),
@@ -1297,17 +1293,14 @@ function Clear-NxWindowsUpdateCache {
         [string]$TweakId = 'NX06-006'
     )
     $warnings = @(
-        'Windows Update services (wuauserv/BITS/UsoSvc) are never disabled and their StartType is never changed. A temporary stop happens only with -ConsentToTemporaryServiceStop and is undone in a finally block.',
+        'Windows Update services (wuauserv/BITS/UsoSvc/TrustedInstaller) are on the never-touch list and are never stopped, started, disabled or reconfigured. The idle gate refuses instead of stopping them.',
         'Deleting downloads during an active update can corrupt that download - the idle gate refuses instead of racing Windows Update.',
         'Deletion is NOT reversible; downloads are re-fetched by Windows Update when needed.'
     )
     $report = Get-NxWindowsUpdateCacheReport
     $verdict = $report.idleVerdict
-    $stopNeeded = @($verdict.blockingServices).Count -gt 0
     if (-not $verdict.idle) {
-        if (-not ($stopNeeded -and $ConsentToTemporaryServiceStop -and @($verdict.reasons | Where-Object { $_ -notlike 'Windows Update service running*' }).Count -eq 0)) {
-            return New-Nx06Result -TweakId $TweakId -Outcome 'Refused' -Reason ("Windows Update is not idle: " + ($verdict.reasons -join '; ')) -Warnings $warnings -Details $report
-        }
+        return New-Nx06Result -TweakId $TweakId -Outcome 'Refused' -Reason ("Windows Update is not idle: " + ($verdict.reasons -join '; ') + ' (never-touch services are never stopped)') -Warnings $warnings -Details $report
     }
     if (-not $Consent -or -not $Approved) {
         return New-Nx06Result -TweakId $TweakId -Outcome 'Report' -Reason ("dry-run: $($report.fileCount) file(s) / $($report.bytes) bytes under $($report.cachePath); nothing deleted (consent/approval missing)") -Warnings $warnings -Details $report
@@ -1331,36 +1324,21 @@ function Clear-NxWindowsUpdateCache {
     $modified = [pscustomobject][ordered]@{
         targetType = 'fileDeletionSet'
         operation  = 'delete Windows Update download cache (on-demand, explicit consent)'
-        serviceStopRequested = $ConsentToTemporaryServiceStop.IsPresent
+        serviceStopRequested = $false
+        serviceMutation = 'none (never-touch services are never stopped)'
         irreversibility = 'NOT REVERSIBLE - audit record only'
     }
     $apply = Add-NxJournalEntry -Path $JournalRoot -TweakId $TweakId -TweakVersion $TweakVersion -Operation 'apply' -Approval $Approval -Original $original -Modified $modified -Result 'InProgress' -Verification 'NotRun' -Profiles $Profiles
 
-    $stopped = New-Object System.Collections.Generic.List[object]
-    $restarted = New-Object System.Collections.Generic.List[object]
     $serviceErrors = New-Object System.Collections.Generic.List[string]
     $del = $null
     $deleteError = $null
     try {
-        if ($stopNeeded -and $ConsentToTemporaryServiceStop) {
-            foreach ($s in @($report.services | Where-Object { $_.status -eq 'Running' -and $_.name -in @('wuauserv', 'UsoSvc', 'BITS') })) {
-                try {
-                    Stop-Service -Name $s.name -ErrorAction Stop
-                    $stopped.Add($s)
-                } catch { $serviceErrors.Add("stop $($s.name) failed: $($_.Exception.Message)") }
-            }
-            Start-Sleep -Milliseconds 750
-        }
         $scan = Get-Nx06FileCandidates -Roots @($cacheRoot) -OlderThanUtc ((Get-Date).ToUniversalTime().AddDays(-1 * $MinimumAgeDays))
         $del = Remove-Nx06FileSet -Files $scan.files
     } catch {
         $deleteError = [string]$_.Exception.Message
         $serviceErrors.Add("deletion failed: $deleteError")
-    } finally {
-        foreach ($s in $stopped) {
-            try { Start-Service -Name $s.name -ErrorAction Stop; $restarted.Add($s.name) }
-            catch { $serviceErrors.Add("restart $($s.name) failed: $($_.Exception.Message)") }
-        }
     }
     if ($null -eq $del) { $del = [pscustomobject]@{ deletedCount = 0; failedCount = 0; bytesDeleted = [int64]0; failures = @() } }
     $postServices = @()
@@ -1373,10 +1351,9 @@ function Clear-NxWindowsUpdateCache {
             if ($null -ne $s.startType -and $null -ne $liveStart -and $s.startType -ne $liveStart) { $startTypeChanged = $true }
         }
     }
-    $restartOk = @($stopped | Where-Object { $restarted -notcontains $_.name }).Count -eq 0
-    $ok = ($null -eq $deleteError) -and ($del.failedCount -eq 0) -and $restartOk -and (-not $startTypeChanged)
-    $null = Add-NxJournalEntry -Path $JournalRoot -TweakId $TweakId -TweakVersion $TweakVersion -Operation 'verify' -Approval $Approval -Original $original -Modified ([pscustomobject]@{ targetType = 'fileDeletionSet'; deletedCount = $del.deletedCount; failedCount = $del.failedCount; bytesDeleted = $del.bytesDeleted; stopped = @($stopped | ForEach-Object { $_.name }); restarted = $restarted.ToArray(); startTypeChanged = $startTypeChanged; servicesAfter = $postServices; irreversibility = 'NOT REVERSIBLE' }) -Result $(if ($ok) { 'Success-Irreversible' } else { 'Partial-Irreversible' }) -Verification $(if ($ok) { 'Verified' } else { 'Partial' }) -ErrorInfo (($serviceErrors + @("deleted $($del.deletedCount)/$(($del.deletedCount + $del.failedCount)) files")) -join '; ') -Profiles $Profiles
-    return New-Nx06Result -TweakId $TweakId -Outcome $(if ($ok) { 'Applied' } else { 'Partial' }) -Reason ("deleted $($del.deletedCount) file(s) / $($del.bytesDeleted) bytes; $($del.failedCount) skipped; services restarted: $($restarted.Count); startTypeChanged=$startTypeChanged") -Verified $ok -JournalSeq $apply.seq -Warnings $warnings -Details ([pscustomobject]@{ report = $report; deletion = $del; stopped = @($stopped | ForEach-Object { $_.name }); restarted = $restarted.ToArray(); serviceErrors = $serviceErrors.ToArray(); servicesAfter = $postServices })
+    $ok = ($null -eq $deleteError) -and ($del.failedCount -eq 0) -and (-not $startTypeChanged)
+    $null = Add-NxJournalEntry -Path $JournalRoot -TweakId $TweakId -TweakVersion $TweakVersion -Operation 'verify' -Approval $Approval -Original $original -Modified ([pscustomobject]@{ targetType = 'fileDeletionSet'; deletedCount = $del.deletedCount; failedCount = $del.failedCount; bytesDeleted = $del.bytesDeleted; stopped = @(); restarted = @(); startTypeChanged = $startTypeChanged; servicesAfter = $postServices; irreversibility = 'NOT REVERSIBLE' }) -Result $(if ($ok) { 'Success-Irreversible' } else { 'Partial-Irreversible' }) -Verification $(if ($ok) { 'Verified' } else { 'Partial' }) -ErrorInfo (($serviceErrors + @("deleted $($del.deletedCount)/$(($del.deletedCount + $del.failedCount)) files")) -join '; ') -Profiles $Profiles
+    return New-Nx06Result -TweakId $TweakId -Outcome $(if ($ok) { 'Applied' } else { 'Partial' }) -Reason ("deleted $($del.deletedCount) file(s) / $($del.bytesDeleted) bytes; $($del.failedCount) skipped; services stopped: 0; startTypeChanged=$startTypeChanged") -Verified $ok -JournalSeq $apply.seq -Warnings $warnings -Details ([pscustomobject]@{ report = $report; deletion = $del; stopped = @(); restarted = @(); serviceErrors = $serviceErrors.ToArray(); servicesAfter = $postServices })
 }
 
 function Get-NxDeliveryOptimizationCacheReport {
@@ -1865,6 +1842,29 @@ function Set-NxWriteCachePolicy {
     return New-Nx06Result -TweakId $TweakId -Outcome $(if ($write.verified) { 'Applied' } else { 'Failed' }) -Reason ("registry write: $($write.reason); device-level cache state changed at read time: $deviceLevelChanged (reboot/re-enumeration may be required)") -Verified ([bool]$write.verified) -JournalSeq $write.journalSeq -Warnings $warnings -Details ([pscustomobject]@{ before = $dev; after = $after.disks; write = $write })
 }
 
+function Test-Nx06ModernStandbyAvailable {
+    <#
+    .SYNOPSIS
+        PURE powercfg /a parser: true only when an S0 standby line sits under
+        the AVAILABLE header. Localized/unrecognized output has no recognizable
+        header, so it returns false (the caller records the uncertainty note)
+        instead of treating an arbitrary S0 mention as support.
+    #>
+    [CmdletBinding()]
+    param([AllowEmptyString()][string]$PowerCfgText)
+    if ([string]::IsNullOrWhiteSpace($PowerCfgText)) { return $false }
+    $inAvailable = $false
+    foreach ($rawLine in ($PowerCfgText -split "`r?`n")) {
+        $line = $rawLine.TrimEnd()
+        if ($line -match '(?i)not available on this system') { $inAvailable = $false; continue }
+        if ($line -match '(?i)available on this system') { $inAvailable = $true; continue }
+        if ($line -notmatch '(?i)\bS0\b') { continue }
+        if ($line -match '(?i)not supported|unsupported|not available|unavailable') { continue }
+        if ($inAvailable -eq $true -and $line -match '(?i)Standby\s*\(\s*S0\b') { return $true }
+    }
+    return $false
+}
+
 function Get-NxStorageD3State {
     <#
     .SYNOPSIS
@@ -1891,8 +1891,8 @@ function Get-NxStorageD3State {
     if (Test-Path -LiteralPath $powercfg) {
         $r = Invoke-Nx06Native -FilePath $powercfg -Arguments @('/a')
         $powerRaw = $r.text
-        $s0Mentioned = $powerRaw -match '(?i)S0'
-        if (-not $s0Mentioned) { $unc.Add('powercfg /a does not mention an S0 standby state - Modern Standby applicability uncertain') }
+        $s0Mentioned = Test-Nx06ModernStandbyAvailable -PowerCfgText $powerRaw
+        if (-not $s0Mentioned) { $unc.Add('powercfg /a shows no S0 state under the available header (localized or unrecognized output is treated as unavailable) - Modern Standby applicability uncertain') }
     } else { $unc.Add('powercfg.exe not found - Modern Standby evidence unavailable') }
 
     $planDiskIdle = @()

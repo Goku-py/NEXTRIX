@@ -2584,6 +2584,7 @@ function Set-NxProcessPriority {
         verified           = $false
         refused            = $false
         reason             = $null
+        journalSeq         = $null
         priorityClass      = $PriorityClass
         processes          = @()
         uncertainty        = @()
@@ -2593,16 +2594,25 @@ function Set-NxProcessPriority {
         $summary.reason = 'PriorityClass is required; allowed values are Idle, BelowNormal, Normal, AboveNormal (High/RealTime are refused by design).'
         return $summary
     }
-    $state = Initialize-Nx19Native
-    if (-not $state.available) { $summary.refused = $true; $summary.reason = [string]$state.reason; return $summary }
-    $targets = Resolve-Nx19ProcessTargets -ProcessName $ProcessName
-    if (-not $targets.valid -or @($targets.processes).Count -eq 0) { $summary.refused = $true; $summary.reason = $targets.reason; return $summary }
-    $desiredValue = Get-Nx19PriorityValue -Name $PriorityClass
     $journal = $null
     if (-not $WhatIfPreference) {
         $journal = Test-Nx19JournalReady -JournalRoot $JournalRoot
         if (-not $journal.ready) { $summary.refused = $true; $summary.reason = $journal.reason; return $summary }
     }
+    $state = Initialize-Nx19Native
+    if (-not $state.available) { $summary.refused = $true; $summary.reason = [string]$state.reason; return $summary }
+    $targets = Resolve-Nx19ProcessTargets -ProcessName $ProcessName
+    if (-not $targets.valid -or @($targets.processes).Count -eq 0) {
+        $summary.refused = $true
+        $summary.reason = [string]$targets.reason
+        if ($null -ne $journal -and $journal.ready) {
+            $desc = [pscustomobject]@{ targetType = 'processPriority'; processName = $ProcessName; priorityClass = $PriorityClass; captureStatus = 'NotCaptured'; sessionScoped = $true; reason = $summary.reason }
+            $skip = Add-NxJournalEntry -Path $JournalRoot -TweakId $TweakId -TweakVersion $TweakVersion -Operation 'skip' -Approval $Approval -Original $desc -Modified $desc -Result 'Skipped-NoTarget' -Verification 'NotRun' -ErrorInfo $summary.reason -Profiles $Profiles
+            $summary.journalSeq = $skip.seq
+        }
+        return $summary
+    }
+    $desiredValue = Get-Nx19PriorityValue -Name $PriorityClass
 
     $results = New-Object System.Collections.Generic.List[object]
     foreach ($p in @($targets.processes)) {

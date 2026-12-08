@@ -231,6 +231,47 @@ function Get-NxSearchCrawlScopeInventory {
     return [pscustomobject]$out
 }
 
+function Set-NxSearchIndexingScope {
+    <#
+    .SYNOPSIS
+        NX01-009 safe placeholder: no documented, parameterised indexing-scope
+        write exists in this engine, so this is report-only and never mutates.
+    .DESCRIPTION
+        The registry entry calls this function without a target; the only
+        documented scope API is the CrawlScopeManager COM surface (not safely
+        implementable here) and the rule-mirror registry key is not a
+        documented write path. Returning an explicit NotImplemented result is
+        safer than guessing a scope policy; the registry entry must become
+        report-only or supply an owner-selected documented target.
+    #>
+    [CmdletBinding()]
+    param(
+        [string]$JournalRoot,
+        [string]$TweakId = 'NX01-009',
+        [string]$TweakVersion = '1',
+        [string]$Approval = 'Selection',
+        [string[]]$Profiles = @()
+    )
+    $reason = 'NX01-009 has no owner-selected scope target; the documented CrawlScopeManager path is not implemented and the rule mirror is not a documented write path - no mutation performed'
+    if (-not [string]::IsNullOrWhiteSpace($JournalRoot)) {
+        $state = Read-NxManifest -Path $JournalRoot
+        if ($state.present) {
+            $entry = [pscustomobject]@{ targetType = 'function'; name = 'Set-NxSearchIndexingScope'; parameters = $null }
+            Add-NxJournalEntry -Path $JournalRoot -TweakId $TweakId -TweakVersion $TweakVersion -Operation 'skip' -Approval $Approval -Original $entry -Modified $entry -Result 'NotImplemented' -Verification 'NotRun' -ErrorInfo $reason -Profiles $Profiles | Out-Null
+        } else {
+            $reason += ' (journal not initialized; no entry written)'
+        }
+    }
+    return [pscustomobject]@{
+        tweakId   = $TweakId
+        outcome   = 'NotImplemented'
+        readOnly  = $true
+        mutated   = $false
+        reason    = $reason
+        inventory = Get-NxSearchCrawlScopeInventory
+    }
+}
+
 function Get-NxOptionalFeatureInventory {
     <#
     .SYNOPSIS
