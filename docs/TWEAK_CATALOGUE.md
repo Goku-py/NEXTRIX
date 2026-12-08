@@ -192,7 +192,7 @@ Laptops keep independent AC/DC values everywhere. Processor min/max/boost/EPP/pa
 | ID | Tweak | Class | Ev | Notes |
 |---|---|---|---|---|
 | NX09-001 | Active power plan selection | CONDITIONAL | E1 | Balanced/High/Ultimate; laptop AC/DC guidance |
-| NX09-002 | Ultimate Performance provisioning | CONDITIONAL | E1 | Documented clone under own GUID; GUID journaled for rollback deletion |
+| NX09-002 | Ultimate Performance provisioning | CONDITIONAL | E1 | Documented clone under own GUID; creates **and activates**; `/setactive` verified; stock High Performance fallback; only-if-ours rollback restores the prior scheme and deletes only the created plan |
 | NX09-003 | Custom NEXTRIX plan generation | CONDITIONAL | E1 | Generated plan importable/exportable; journal-linked lifecycle |
 | NX09-004 | PCIe ASPM link policy | CONDITIONAL | E1 | Per-plan AC/DC; power-vs-latency trade-off |
 | NX09-005 | USB selective suspend policy | CONDITIONAL | E1 | Per-plan + per-device options; XREF NX08 |
@@ -345,10 +345,10 @@ This category is implemented **first**, before any mutating tweak category.
 
 | ID | Tweak | Class | Ev | Notes |
 |---|---|---|---|---|
-| NX16-001 | System Restore enablement & configuration | CORE | E1 | Documented; disk allocation choice |
+| NX16-001 | System Restore enablement & configuration | CORE | E1 | Documented; existing allocation unchanged; policy removals journaled; enablement has no automated reverse path |
 | NX16-002 | Pre-change restore point creation ritual | CORE | E1 | Runs before first mutation of every apply session |
 | NX16-003 | Targeted registry backup | CORE | E1 | Exports of every touched key family before change |
-| NX16-004 | Pre-flight original-state snapshot bundle | CORE | E1 | Journal init + service/task/power export bundle |
+| NX16-004 | Pre-flight original-state snapshot bundle | CORE | E1 | Mandatory gate: 13 registry paths + 3 services, 0 tasks; 18 opaque function actions journal at apply; protection-first; empty-target refusal |
 | NX16-005 | Service configuration backup | CORE | E1 | Startup+state+deps for candidate services |
 | NX16-006 | Scheduled task backup (selected) | CORE | E1 | Task XML export before task changes |
 | NX16-007 | DISM health check & repair tooling | CORE | E1 | CheckHealth/ScanHealth/RestoreHealth |

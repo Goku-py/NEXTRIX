@@ -47,9 +47,9 @@ Rollback reads the live state first. If it no longer equals the recorded modifie
 | Profile | `Invoke-NxRollback -Profile Pn` (NX16-015) — explicit resolution for targets shared across combined profiles |
 | Full NEXTRIX | `Invoke-NxRollback -All` (NX16-016) — success stamps `restoredVerifiedUtc`, capture re-arms |
 
-## 6. Pre-flight dependency (NX16-002/003/004/005/006)
+## 6. Pre-flight dependency (NX16-001/002/003/004/005/006)
 
-Before the first mutation of a session: restore point → registry/service/task backups → journal armed. Destructive steps are gated on capture completeness (XOS event-channel gate pattern, r1). The pre-flight ritual's functions are `Defined` status — they ship with this category's remaining functions in the Phase 4 NX16 completion.
+Before the first mutation of a session: fail an all-empty target declaration → enable System Restore protection when needed (NX16-001; `DisableSR`/`DisableConfig` removals journaled, enablement itself has no automated reverse path) → create the restore point → registry/service/task backups → journal armed. The checkpoint is not attempted when protection fails. Destructive steps are gated on `allComplete` (XOS event-channel gate pattern, r1), and the generated playbook throws on a failed gate so `errorAction: Halt` applies. Declared targets are 13 registry paths + 3 services + 0 tasks; 18 wizard-included function actions journal at apply time, and `captureTargets`/task representation remain Phase C. The pre-flight functions are implemented in `src/nxcore/functions/NX16.ps1`.
 
 ## 7. Failure modes and honest labels
 

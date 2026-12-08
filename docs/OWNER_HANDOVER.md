@@ -1,7 +1,7 @@
 # NEXTRIX — Owner Handover Report
 
-**Version:** v0.10.2 + Phase B-I (2026-12-08) - **Date:** 2026-12-06 (surface counts updated 2026-12-08)
-**Status:** Phases 0–6 delivered per the master directive. **Owner hardware validation is pending — by design, owner-only.**
+**Version:** v0.10.2 shipped + Phase B-I committed + v0.10.3-beta working tree (2026-12-08) - **Date:** 2026-12-06 (surface counts updated 2026-12-08)
+**Status:** Phases 0–6 delivered per the master directive. **Owner hardware validation is pending — by design, owner-only.** v0.10.3-beta (P0-3 activation, P0-4 protection-first pre-flight) is not yet AME-load-tested or applied to hardware.
 
 ---
 
@@ -13,12 +13,14 @@ An adaptive, hardware-aware Windows 11 optimization playbook: 286 registry-defin
 
 | Area | What exists | Evidence |
 |---|---|---|
-| **Engine** | NxJournal (hash-chained, capture-refusal, only-if-ours, re-arm with archival), NxBuild (build/capability + edition/arch gates), NxHardware (read-only detection, uncertainty-marked), NxCompat (hardware/build/edition/architecture/excluded gates), NxVerify, NxRollback (4 scopes + category delegation + irreversible labeling), NxApply (10-step protocol, Plan mode, approval gate, function dispatcher), Import-NxCore.ps1 loader | 18 suites; focused Phase B-I run: Test-NX13 148 assertions, Test-NXBuild 31 assertions; full suite pending an elevated NX06 run |
+| **Engine** | NxJournal (hash-chained, capture-refusal, only-if-ours, re-arm with archival), NxBuild (build/capability + edition/arch gates), NxHardware (read-only detection, uncertainty-marked), NxCompat (hardware/build/edition/architecture/excluded gates), NxVerify, NxRollback (4 scopes + category delegation + irreversible labeling), NxApply (10-step protocol, Plan mode, approval gate, function dispatcher), Import-NxCore.ps1 loader | Full gate: 18 PASS / 1 FAIL (only the known non-admin `Test-NX06`); `Test-NX08` 54/0; focused `Test-NX09` 121, `Test-NX16` 86, `Test-NXBuild` 49; one transient `Test-NXBuild` child-process crash (`0xC0000005`) did not reproduce |
 | **Registry** | 20 categories, 286 entries, 32-field metadata; 246 SyntaxValidated / 40 Defined (each with a stated reason); banned targets + never-touch services enforced at build | `registry/*.json`, validator PASS |
 | **Playbook** | Generated AME source: 24 files + `playbook.png`, 5 wizard pages (Desktop/Laptop form factor + 4 checkbox pages), 16 wizard options (2 form factor + 14 checkboxes), option-gated actions from the mapped tweaks (surface in `docs/PROJECT_ARCHITECTURE.md` §3.3.1), rollback CLI-only (no wizard page), presetExcluded entries excluded from the wizard, all checkboxes unchecked by default with `IsRequired="false"`, no `TopLine`/`BottomLine` in any feature page, `UseKernelDriver: false`, no security-neutralization requirements | `playbook/`, generator determinism test, package staging |
 | **NX18 Session Manager** | Detection, profile store, plan-first + `-Approved`, journaled apply, monitor/heartbeat, verified-step restore, cooldown, manual stop, integrity-gated crash recovery, protected-process guard (6 classes, no override) | 77 assertions |
 | **Tooling** | Registry validator, bounded test runner (per-suite timeouts, PS 5.1), matrix exporter (110 dependency edges, 116 rows, 4 topological layers; 12 symmetric conflict pairs), packager (28 engine pins, SHA256SUMS, bootstrap loader) | `tools/` |
-| **Docs** | Architecture, catalogue, classification, profiles, research (6 streams + synthesis), licensing, security policy, journal/rollback design, compatibility (hardware/Windows), packaging, testing guide, decisions (ADR-001…007) | Root + `docs/` + `research/` |
+| **Docs** | Architecture, catalogue, classification, profiles, research (6 streams + synthesis), licensing, security policy, journal/rollback design, compatibility (hardware/Windows), packaging, testing guide, decisions (ADR-001…008) | Root + `docs/` + `research/` |
+
+**v0.10.3-beta working tree (unreleased).** NX09-002 now creates **and activates** the NEXTRIX Ultimate Performance plan, with a verified stock High Performance fallback and only-if-ours rollback (a pre-existing plan is kept). NX16-004 now refuses an all-empty target set before mutation, enables System Restore protection before the checkpoint (policy removals journaled; enablement not automatically reversible), and makes the generated command throw when `allComplete=false`. Counts are unchanged: 286 entries, 5 pages / 14 checkboxes, 24 generated files + `playbook.png`, 28 manifest pins. Evidence: validator 286/0/0; NX09 121/0; NX16 86/0; NXBuild 49/0; generator 24/0/9; manifest 28/28; full gate 18 PASS / 1 FAIL (known non-admin `Test-NX06` only), with one transient NXBuild child-process crash that did not reproduce. No live AME load or hardware apply.
 
 ## 3. Not implemented / deliberately withheld (honest)
 
@@ -71,7 +73,12 @@ x64 Windows 11 only, builds 22631–26300; Home included where an ADMX-backed lo
 
 - [ ] Read: `README.md` → `DECISIONS.md` → `PROJECT_ARCHITECTURE.md` → `MANUAL_TESTING_GUIDE.md`.
 - [ ] Run the static gate on a clean machine (validator + bounded runner).
-- [ ] Build the package (`tools/New-NxPackage.ps1 -Version 0.7.0`), verify `SHA256SUMS`, follow `PACKAGING.md` for the owner 7-Zip step.
+- [ ] Release sequence for **v0.10.3-beta** (AME needs a plain numeric `-Version`; beta is the release label):
+  1. `powershell.exe -NoProfile -File tools\Test-NxRegistry.ps1` → 286 tweaks, 0 errors, 0 warnings.
+  2. `powershell.exe -NoProfile -File tools\Invoke-NxBuild.ps1 -Version 0.10.3` → 24 generated files + `playbook.png`, 0 errors, 9 known warnings.
+  3. `powershell.exe -NoProfile -File tools\New-NxPackage.ps1 -Version 0.10.3` → staging tree, **28/28 manifest pins matched**, `SHA256SUMS.txt`.
+  4. Run the focused suites (`Test-NX09`, `Test-NX16`, `Test-NXBuild`) and then the full bounded runner before publishing.
+- [ ] Build the package, verify `SHA256SUMS`, follow `PACKAGING.md` for the owner 7-Zip step.
 - [ ] Snapshot the test machine; execute the guide's NX16 → read-only → CORE path; record evidence.
 - [ ] Promote statuses yourself (owner-only) and send findings back into `KNOWN_ISSUES.md`.
 

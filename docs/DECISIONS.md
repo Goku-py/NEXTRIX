@@ -73,6 +73,16 @@ Owner-approved and pending decisions. Each ADR records context, decision, owner 
 
 **Execution note (2026-11-23, updated same day):** a full mirror backup of the removed repository state was taken before any deletion, as a safety measure. The owner later confirmed the backup was not needed and instructed its deletion; it has been removed. No copy of the old GGOS content is retained by NEXTRIX.
 
+## ADR-008 — Protection-before-checkpoint and only-if-ours plan activation
+
+- **Date:** 2026-12-08
+- **Status:** Accepted (implemented in the v0.10.3-beta working tree; release pending)
+- **Context:** The mandatory pre-flight could certify capture completeness with no declared targets and did not repair System Restore protection before creating a checkpoint, so the "no mutation without verified prior state" gate could pass vacuously. Separately, NX09-002 provisioned the Ultimate Performance plan without activating it, and its rollback could not distinguish a plan created by the session from one that already existed.
+- **Decision:**
+  1. The pre-flight fails an all-empty target declaration **before** any restore mutation, enables System Restore protection (journaling the `DisableSR`/`DisableConfig` removals) before creating a restore point, and does not attempt the checkpoint when protection is not verified. Protection enablement is additive and has **no automated reverse path**; that limitation is disclosed rather than papered over. The generated command throws when `allComplete=false`, making `errorAction: Halt` effective.
+  2. NX09-002 creates **and activates** its plan and verifies the active scheme. A failed activation falls back to stock High Performance when present and reports `Partial`; a verified fallback is treated as ours for rollback. Rollback restores the journaled prior-active scheme, verifies the switch, and deletes only a plan this session created and only once it is not active. A plan that existed before the session is kept (`deleteOnRollback=false`). Stock schemes and the active plan are never deleted.
+- **Consequences:** Declared capture remains 13 registry paths / 3 services / 0 tasks with 18 opaque function actions; `captureTargets` and scheduled-task representation are Phase C. No live AME load or hardware apply exists for either decision yet.
+
 ## Pending decisions (escalated, not yet taken)
 
 | ID | Question | Status / Needed by |

@@ -105,6 +105,8 @@ build/package/NEXTRIX-v0.6.0/
 
 Measured counts (package dry-run, 2026-12-08): 58 files staged (56 before `SHA256SUMS.txt`), 57 `SHA256SUMS` entries, 28 engine modules, 28 engine hashes matched the manifest, 0 mismatches, 0 unpinned, 0 missing. Historical, for comparison only: the v0.6.0 measurement on 2026-11-23 recorded 56 files / 55 sums / 27 matched / 1 unpinned file (`src/nxsession/NX18.ps1`), since resolved.
 
+**v0.10.3-beta release sequence (2026-12-08, working tree).** Build with `-Version 0.10.3`: AME and both tools require a plain numeric version, so `beta` is the release label, not the tool argument. Expected: 24 generated files + `playbook.png`, generator 0 errors / 9 known warnings, 28/28 manifest pins, 286 registry entries and 5 pages / 14 checkboxes. This build has **not** been loaded in AME Wizard or applied to hardware.
+
 ---
 
 ## 4. Step 4 (owner) - build the `.apbx`
@@ -159,7 +161,7 @@ Rules:
 1. Obtain AME Wizard from its official source. NEXTRIX is tested against the **latest official beta** recorded in the current release's notes (baseline **0.8.4, last-known-good**; fall back to it if the §12 gate fails); schema drift is tracked against the official changelog.
 2. Load `NEXTRIX-v<v>.apbx` in the wizard. Confirm the playbook title/version shown by the wizard matches the release.
 3. Satisfy the declared requirements: `Internet` and `PluggedIn`. The playbook deliberately declares no `DefenderToggled`, `NoAntivirus` or `UCPDDisabled` requirement, and `UseKernelDriver` is `false`.
-4. The wizard runs the mandatory pre-flight first: journal initialization, hardware/build reports, a System Restore point and targeted backups. A pre-flight failure halts the playbook (capture-completeness gate).
+4. The wizard runs the mandatory pre-flight first: journal initialization, hardware/build reports, targeted backups, and — with the shipped `-IncludeRestorePoint` — System Restore protection enablement before the restore point. Protection enablement removes `DisableSR`/`DisableConfig` (journaled) and is not automatically reversed. An all-empty target set or any failed capture step keeps the gate closed and halts the playbook; the generated command throws when `allComplete=false`.
 5. Only selected options run. `presetExcluded` entries are default-unchecked. Registry writes go through the journaled `Invoke-NxRegistryTweak` pipeline; function actions run the bundled NxCore engine.
 6. Rollback is NEXTRIX-owned and CLI-only: the installer has no undo page. After install, run `Invoke-NxRollback` from the bundled NxCore (`Executables/NxCore/`) with `-TweakId`, `-Category`, `-Profile` or `-All`. **The wizard has no uninstall**; the journal at `%ProgramData%\NEXTRIX\Journal` is the rollback authority.
 

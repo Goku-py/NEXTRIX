@@ -1,6 +1,6 @@
 # NEXTRIX v0.10.2 / v0.11.0 - Detailed Fix & Improvement Plan
 
-**Status:** proposed, not started — **partially superseded 2026-12-08 (Phase B-I):** the workstream-A safety fixes (P0-1 permission split, P0-2 laptop map and values) are implemented; the gaming-page workstream is unstarted. Baseline counts in this plan (4 pages / 10 checkboxes / 282 entries) are superseded by the shipped **5 pages / 14 checkboxes / 286 entries**.
+**Status:** proposed, not started — **partially superseded 2026-12-08 (Phase B-I + B-II):** the workstream-A safety fixes are implemented (P0-1 permission split and P0-2 laptop map/values in Phase B-I; P0-3 activation and the P0-4 pre-flight gate in the v0.10.3-beta working tree). The shipped A3 implementation activates by default with a verified High Performance fallback and only-if-ours rollback, rather than the optional `-Activate` switch sketched below. The gaming-page workstream is unstarted. Baseline counts in this plan (4 pages / 10 checkboxes / 282 entries) are superseded by the shipped **5 pages / 14 checkboxes / 286 entries**.
 **Source:** [AUDIT_REPORT_2026-12-06.md](AUDIT_REPORT_2026-12-06.md)  
 **Scope:** safety fixes, value corrections, wizard surface improvements, validation and release.  
 **Recommended release split:** v0.10.2 = safety hotfix (P0 + P1 values, no new page); v0.11.0 = Gaming & Performance page + catalogue hygiene.

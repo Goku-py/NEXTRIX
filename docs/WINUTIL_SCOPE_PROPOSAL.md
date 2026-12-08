@@ -100,7 +100,7 @@ All labels are <= 40 characters and all descriptions are 50-85 characters
 (measured, not estimated). Page 1 is the existing Desktop/Laptop radio page and
 is not counted among the checkboxes.
 
-Page 1 description (shipped from Phase B-I): `Desktop: creates Ultimate Performance plan. Laptop: USB power, lid-close.` (73)
+Page 1 description (shipped from Phase B-II): `Desktop: activates Ultimate Performance. Laptop: USB power, lid-close.` (70)
 
 ### Page 2 - 01 Privacy & Data (4 options)
 
@@ -191,7 +191,8 @@ Rules the generator will enforce mechanically:
    power/network mutations (`NX06-012`, `NX07-002`, `NX07-012`, `NX07-015`,
    `NX08-006`, `NX09-004`) are CLI-only and never automatic; generation fails if
    any of them is force-included. `NX09-002` (Ultimate Performance) stays the
-   desktop option.
+   desktop option; Phase B-II makes it create **and activate** the plan, with a
+   stock High Performance fallback if activation fails.
 7. Notifications (`NX15-011`, `NX15-012`, `NX01-007`) and Explorer views
    (`NX15-006..010`) are excluded and must not be pulled in by a category
    default.

@@ -199,7 +199,7 @@ One action per step. Record the output of steps 4–8 in the evidence file.
 3. **Set location and load the engine** (§2.3).
 4. **Record the build.** `Get-NxBuildReport | Format-List` — record `editionId`, `displayVersion`, `build`, `ubr`, `inSupportedScope`.
 5. **Record the hardware.** `Get-NxHardwareReport | ConvertTo-Json -Depth 6` — save `hardware.json`.
-6. **Choose the journal root and run the pre-flight gate.** The pre-flight is registry entry **NX16-004** (pre-flight original-state snapshot bundle), implemented by `Invoke-NxPreFlight`. It initializes the journal, writes reports and takes backups; it never mutates Windows configuration.
+6. **Choose the journal root and run the pre-flight gate.** The pre-flight is registry entry **NX16-004** (pre-flight original-state snapshot bundle), implemented by `Invoke-NxPreFlight`. It initializes the journal, writes reports, exports the declared registry/service targets, and with `-IncludeRestorePoint` enables System Restore protection (NX16-001) **before** creating the restore point. Enabling protection removes `DisableSR`/`DisableConfig` and journals those values; the enablement itself has no automated reverse path. An all-empty target declaration is refused before protection or checkpointing.
 
 ```powershell
 $journal = 'C:\NEXTRIX-Test\Journal-NX02-002-20261123-141500'
@@ -217,7 +217,7 @@ $pre | Format-List allComplete, backupSetPath, journalRoot
 $pre.steps | Format-Table step, name, outcome, detail -AutoSize
 ```
 
-7. **Gate on `allComplete = True`.** If any step is `Failed`, stop. A capture failure means “no mutation without verified prior state”.
+7. **Gate on `allComplete = True`.** If any step is `Failed`, stop. A capture failure means “no mutation without verified prior state”; an all-empty target set is itself a `Failed` step, and a protection failure makes the restore-point step `Failed` without attempting a checkpoint. The generated playbook throws on `allComplete=false`, so its `errorAction: Halt` applies.
 8. **Confirm the journal manifest.**
 
 ```powershell
@@ -227,7 +227,9 @@ Get-Content (Join-Path $journal 'manifest.json') -Raw | ConvertFrom-Json |
 
 9. **Save the pre-flight report** to the evidence folder (`$pre | ConvertTo-Json -Depth 8 | Set-Content ...`).
 
-`-IncludeRestorePoint` invokes the NX16-002 checkpoint ritual. Windows' 24-hour restore-point throttle is handled honestly: if creation is throttled and a point newer than 24 hours exists, that point is kept and reported; this is not a failure. NEXTRIX never deletes restore points or shadow copies.
+`-IncludeRestorePoint` now enables System Restore protection first (NX16-001) and only then runs the NX16-002 checkpoint ritual. If protection cannot be enabled, `restore-protection` is `Failed`, `restore-point` is `Failed` with “no checkpoint attempted”, and the gate stays closed. Windows' 24-hour restore-point throttle is handled honestly: if creation is throttled and a point newer than 24 hours exists, that point is kept and reported; this is not a failure. NEXTRIX never deletes restore points or shadow copies.
+
+**Direct-call target requirement.** `Invoke-NxPreFlight` now fails an all-empty `-RegistryPaths`/`-ServiceNames`/`-Tasks` set. The sample above derives targets from a registry tweak; a function-only tweak such as NX09-002 derives none, so a direct pre-flight for it must be given the playbook-declared set (13 registry paths + `MapsBroker`,`SysMain`,`WSearch`) or the test must run through the generated playbook. Passing no targets is a deliberate refusal, not a pre-flight pass.
 
 ### 2.6 Playbook version pinning
 
@@ -265,6 +267,18 @@ Export-NxSupportBundle -DestinationPath $bundle -JournalRoot $journal `
 The bundle contains `hardware.json`, `build.json`, a journal **summary** (IDs, timestamps, results — never original/modified values, `errorInfo` or hashes) and optional health reports. Machine identifiers are scrubbed from all text. It refuses to overwrite an existing file; choose a new path. Nothing is uploaded.
 
 Use `-IncludeDismScan` / `-IncludeSfc` only when the entry under test is NX16-007/NX16-008 or the evidence needs a component-health baseline; these scans are slow and are not needed for every tweak.
+
+### 2.8 Activation and pre-flight gate checks (Phase B-II)
+
+These checks cover the fixes that are not exercised by a single registry-value sheet. Record each as its own evidence row; do not infer one from another.
+
+1. **Desktop activation.** On a disposable desktop VM, apply `NX09-002` (`Add-NxUltimatePerformancePlan -Approved`) and confirm `powercfg /getactivescheme` reports the NEXTRIX GUID `6e657472-6978-4e58-5452-4958504c414e` with the plan name `NEXTRIX Ultimate Performance`. Result should be `Applied`.
+2. **Rerun on an already-provisioned inactive plan.** Switch to Balanced (or any other scheme), apply `NX09-002` again, and confirm the NEXTRIX plan becomes active with result `Applied` (not a silent `AlreadyAtState`). Apply a third time while it is active: result must be `AlreadyAtState` and no new plan may appear.
+3. **Fallback.** Only if activation genuinely fails (for example the `powercfg /setactive` call is rejected), confirm the journal records the failed activation and then a verified stock **High Performance** fallback, the outcome is `Partial`, and the active scheme is High Performance. If High Performance is absent or the fallback also fails, the outcome must be `Failed`; neither case may report `Applied`. Do not fake a failure on a daily-driver machine.
+4. **Rollback of a plan this session created.** After a successful activation, run `Invoke-Nx09Rollback -TweakId NX09-002` (or `Invoke-NxRollback -TweakId NX09-002`). Confirm the journaled prior-active scheme is active again, the created NEXTRIX plan is gone, and every stock scheme is still listed. The delete must happen only after the plan is no longer active.
+5. **Rollback of a plan that existed before the session.** Provision the plan with an earlier build (or otherwise arrange for the NEXTRIX-named plan to exist before apply), then apply `NX09-002` on an inactive plan so it journals `deleteOnRollback=false`. Roll back and confirm the active scheme is restored **but the pre-existing NEXTRIX plan is kept**. Stock schemes must remain untouched in both cases.
+6. **Pre-flight refusal when protection cannot be enabled.** In a disposable VM or a non-elevated session where `Enable-NxSystemRestore` cannot enable protection, run the pre-flight with `-IncludeRestorePoint`. Expect `restore-protection = Failed`, `restore-point = Failed` with “no checkpoint attempted”, `allComplete = false`, and no new restore point. Do not record this as a NEXTRIX defect if the host genuinely refuses System Restore; record the host condition.
+7. **Empty-target refusal.** Run `Invoke-NxPreFlight -JournalRoot $journal -IncludeRestorePoint` with no `-RegistryPaths`, `-ServiceNames` or `-Tasks`. Expect a `target-set = Failed` step and `allComplete = false`, with no protection change and no checkpoint. This is the fail-closed behavior, not a pass.
 
 ---
 
@@ -694,12 +708,12 @@ Three entries are read-only (NX08-003 polling rate, NX08-005 controllers, NX08-0
 
 ### 4.10 NX09 — Power Management (15 entries)
 
-Four entries are read-only (NX09-011 OEM battery conservation, NX09-012 OEM performance mode, NX09-014 energy report, NX09-015 battery report). Every setting that has AC and DC planes must be tested on both; the journal records them separately. Never delete the active or a stock power plan: NX09-002/-003 create plans and rollback deletes only the created GUID, while NX09-013 deletes only the imported plan. Hibernate and Fast Startup change boot/sleep behaviour and may need a restart to observe. On Modern Standby (S0ix) systems, classic plan settings can be partially ignored — record that as an observed platform limitation, not a tweak pass or fail.
+Four entries are read-only (NX09-011 OEM battery conservation, NX09-012 OEM performance mode, NX09-014 energy report, NX09-015 battery report). Every setting that has AC and DC planes must be tested on both; the journal records them separately. Never delete the active or a stock power plan: NX09-002 creates and activates its plan and rollback deletes only the created GUID (and only when it is not active), NX09-003 creates a plan, while NX09-013 deletes only the imported plan. NX09-002's activation is tested separately in §2.8. Hibernate and Fast Startup change boot/sleep behaviour and may need a restart to observe. On Modern Standby (S0ix) systems, classic plan settings can be partially ignored — record that as an observed platform limitation, not a tweak pass or fail.
 
 | ID | Name | Risk | Evidence | Apply | Verify (short) | Rollback (short) | Notes |
 |---|---|---|---|---|---|---|---|
 | NX09-001 | Active power plan selection | CONDITIONAL | E1 | Set-NxActivePowerPlan | Get-NxActivePowerScheme re-read returns the selected GUID; the journal verify entry records Verified… | Restores prior active plan (only-if-ours) | Side: The switch is immediate and applies to both AC and DC… |
-| NX09-002 | Ultimate Performance provisioning | CONDITIONAL | E1 | Add-NxUltimatePerformancePlan | powercfg /list parse shows the NEXTRIX GUID with the NEXTRIX plan name… | Deletes only the created plan (never active/stock) | Side: One additional power scheme appears in the picker… |
+| NX09-002 | Ultimate Performance provisioning | CONDITIONAL | E1 | Add-NxUltimatePerformancePlan | powercfg /list parse shows the NEXTRIX GUID with the NEXTRIX plan name, and `powercfg /getactivescheme` reports the NEXTRIX GUID; the journal records the activation (operation `apply`) as Verified | Only-if-ours: restores the journaled prior-active scheme (else High Performance), verifies the switch, then deletes only the created plan when it is not active; pre-existing plan (`deleteOnRollback=false`) is kept | Side: The NEXTRIX plan becomes active; a failed activation falls back to stock High Performance and reports Partial/Failed. See §2.8. |
 | NX09-003 | Custom NEXTRIX plan generation | CONDITIONAL | E1 | New-NxCustomPowerPlan | powercfg /list shows the created plan with the NEXTRIX name… | Deletes only the created plan (never active/stock) | Side: One additional power scheme appears… |
 | NX09-004 | PCIe ASPM link policy | CONDITIONAL | E1 | Set-NxPcieAspm | powercfg /query re-read of the setting returns the chosen AC and DC indexes… | NX09 rollback (AC/DC originals, only-if-ours) | Side: ASPM changes apply to all PCIe devices honoring the plan… |
 | NX09-005 | USB selective suspend policy | CONDITIONAL | E1 | Set-NxUsbSelectiveSuspend | powercfg /query re-read returns the chosen AC and DC indexes… | NX09 rollback (AC/DC originals, only-if-ours) | Side: Disabling suspend keeps USB controllers active (power… |
@@ -846,14 +860,14 @@ One entry is `Defined` and plan-only (NX15-009 context menu). The rest are cosme
 
 ### 4.17 NX16 — Maintenance & Recovery (17 entries)
 
-Test this category first: it is the recovery substrate every other category depends on. Nine entries are read-only or additive: registry/service/task backups, pre-flight, DISM/SFC checks, driver inventory, build report and the support bundle. NX16-002 and NX16-001 are additive recovery changes. NX16-009 component cleanup and NX16-011 Driver Store cleanup are honestly non-reversible; NX16-011 additionally needs per-package `ExplicitConsent`. NX16-013…-016 are rollback engine scopes, not tweaks: exercise them through real apply/rollback tests rather than applying them.
+Test this category first: it is the recovery substrate every other category depends on. Nine entries are read-only or additive: registry/service/task backups, pre-flight, DISM/SFC checks, driver inventory, build report and the support bundle. NX16-002 is additive; NX16-001 enables protection and its `DisableSR`/`DisableConfig` removals are journaled, but the enablement itself has **no automated reverse path**. NX16-009 component cleanup and NX16-011 Driver Store cleanup are honestly non-reversible; NX16-011 additionally needs per-package `ExplicitConsent`. NX16-013…-016 are rollback engine scopes, not tweaks: exercise them through real apply/rollback tests rather than applying them. `NX16-004` now runs an all-empty target gate before any restore mutation, enables protection (NX16-001) before the NX16-002 checkpoint, and makes the generated playbook halt when `allComplete=false`.
 
 | ID | Name | Risk | Evidence | Apply | Verify (short) | Rollback (short) | Notes |
 |---|---|---|---|---|---|---|---|
-| NX16-001 | System Restore enablement & configuration | CORE | E1 | Enable-NxSystemRestore | Get-ComputerRestorePoint lists points and protection is enabled for the system drive | Disable-ComputerRestore for the system drive; prior policy values restored from journal | Side: Disk space consumed by restore points within the chosen… |
+| NX16-001 | System Restore enablement & configuration | CORE | E1 | Enable-NxSystemRestore | `allSucceeded=true`: `DisableSR`/`DisableConfig` absent (removed and verified, or already absent) and `Enable-ComputerRestore` completed without error; point count is informational, not proof | Partially reversible: removed policy values restored from the journal; protection enablement has no automated reverse path; no points deleted | Side: Disk space consumed within the host's existing allocation; allocation is not changed. See §2.8. |
 | NX16-002 | Pre-change restore point creation ritual | CORE | E1 | Checkpoint-NxSystem | Get-ComputerRestorePoint returns a point newer than session start… | Additive only - NEXTRIX never deletes restore points; the temporary frequency override… | Dep NX16-001; Side: Brief VSS activity during point creation |
 | NX16-003 | Targeted registry backup | CORE | E1 | Export-NxRegistryTargets | Backup set exists and every selected tweak's key path has a .reg file listed in the index manifest | None (additive) | Additive artifact; Side: Small disk usage under %ProgramData%\NEXTRIX\Backups |
-| NX16-004 | Pre-flight original-state snapshot bundle | CORE | E1 | Invoke-NxPreFlight | Pre-flight report shows all capture steps Complete; journal manifest present; no Failed steps | None (additive) | Additive artifact; Dep NX16-002,NX16-003,NX16-005,NX16-006; Side: Disk usage for reports and backups |
+| NX16-004 | Pre-flight original-state snapshot bundle | CORE | E1 | Invoke-NxPreFlight | Every step Complete, at least one declared target, `allComplete=true`, journal manifest present; an all-empty target set is a Failed step | Not fully reversible: policy values restored from journal; protection enablement not reversed; no restore points deleted | Additive gate; Dep NX16-002,NX16-003,NX16-005,NX16-006; declared 13 registry paths / 3 services / 0 tasks; 18 opaque function actions; Side: disk usage for reports/backups plus protection/checkpoint when requested |
 | NX16-005 | Service configuration backup | CORE | E1 | Export-NxServiceState | Baseline files exist and enumerate every session target service | None (additive) | Additive artifact; Side: Small disk usage |
 | NX16-006 | Scheduled task backup | CORE | E1 | Export-NxTaskState | Backup set contains one XML + state record per session target task | None (additive) | Additive artifact; Side: Small disk usage |
 | NX16-007 | DISM health check & repair tooling | CORE | E1 | Invoke-NxDismHealth (mode=Scan) | Report shows CheckHealth/ScanHealth output with a clear health verdict | None (read-only) | Read-only report; Side: ScanHealth can take several minutes |
