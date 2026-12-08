@@ -1,7 +1,7 @@
 {
     "manifestVersion":  1,
     "generatedBy":  "tools/Invoke-NxBuild.ps1",
-    "nextrixVersion":  "0.10.2",
+    "nextrixVersion":  "0.10.3",
     "playbookUniqueId":  "8550805b-2928-46a0-8daf-2e1732b55421",
     "destination":  "Executables/NxCore/",
     "instruction":  "Packaging: tools/New-NxPackage.ps1 stages every file listed below (flat, filename preserved) into Executables/NxCore/ and writes Executables/NxCoreBootstrap.ps1 at the Executables root. The generated tasks keep the FLAT loader contract: each !powerShell action dot-sources every Nx*.ps1 in Executables/ (exeDir: true), so the bootstrap is the only file the loader sees; it loads the NxCore/ tree in dependency order, including src/nxsession/NX18.ps1 (the session subsystem, outside src/nxcore). The generator does NOT copy binaries (ADR-006: hash-pinned artifacts, zero floating downloads at install time).",
@@ -38,8 +38,8 @@
                   },
                   {
                       "source":  "src/nxcore/functions/NX16.ps1",
-                      "sha256":  "42065283a11220edf5ab07207f442a9dcbffb6d33e35be851f0cfbbaadfebbb1",
-                      "bytes":  95783,
+                      "sha256":  "7165f224a27448231635afec944001d09fce3f47f9737657380f36b38ba304ad",
+                      "bytes":  98878,
                       "stageTo":  "Executables/NxCore/"
                   },
                   {
@@ -68,8 +68,8 @@
                   },
                   {
                       "source":  "src/nxcore/NxJournal.ps1",
-                      "sha256":  "b0228ac73b5b9ee81dd54b28b0f6643c2bb2a9b43774810b89ba9fe3101d9fb5",
-                      "bytes":  10898,
+                      "sha256":  "3d476c6dbef20e738048c888e022c26d474340c207b75b45b8bae55d2718ab51",
+                      "bytes":  10918,
                       "stageTo":  "Executables/NxCore/"
                   },
                   {
@@ -164,8 +164,8 @@
                   },
                   {
                       "source":  "src/nxcore/functions/NX09.ps1",
-                      "sha256":  "141b8ae307d35b781d6bfc0b0964f21f465adae14484ed267cb2f9fdab298c41",
-                      "bytes":  105166,
+                      "sha256":  "015d83f50904b815a36e5aa8bf48be737c55c8db5bba6d1e2ecbb7d3a78e8a48",
+                      "bytes":  119385,
                       "stageTo":  "Executables/NxCore/"
                   },
                   {
@@ -218,8 +218,8 @@
                            },
                            {
                                "source":  "registry/NX09.json",
-                               "sha256":  "da72215d36dd13083757d94b16892df61beece6aafe65e2fe2f8c8a4e4c5cf93",
-                               "bytes":  52243
+                               "sha256":  "0d762b7bebf0247ed7089cbe36b0473d5d787d23fab9dd372fddc755a9923579",
+                               "bytes":  53424
                            },
                            {
                                "source":  "registry/NX10.json",
@@ -253,8 +253,8 @@
                            },
                            {
                                "source":  "registry/NX16.json",
-                               "sha256":  "b0c47f0f6b2e187462b1af3c9ae0482fc9db840fc1ec8106c4ade5035146cb1a",
-                               "bytes":  34867
+                               "sha256":  "a1489cc3e4062aca7b0b2649eac879b87760ab837efb3a63059b5ddcaa3fea9e",
+                               "bytes":  37632
                            },
                            {
                                "source":  "registry/NX17.json",

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # NEXTRIX category task file. GENERATED FILE, do not edit by hand.
-# Source: registry/NX06.json (Storage & Filesystem). Playbook version 0.10.2.
+# Source: registry/NX06.json (Storage & Filesystem). Playbook version 0.10.3.
 # Every action is option-gated (option name = checkbox or form factor):
 # unselected choices and the other form factor never run. Advanced/troubleshooting
 # entries are CLI-only and absent.

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # NEXTRIX category task file. GENERATED FILE, do not edit by hand.
-# Source: registry/NX08.json (Input & Peripherals). Playbook version 0.10.2.
+# Source: registry/NX08.json (Input & Peripherals). Playbook version 0.10.3.
 # No wizard-visible actions in the approved surface; this task is not referenced by main.yml.
 ---
 title: 'NEXTRIX NX08 - Input & Peripherals'

@@ -1,10 +1,18 @@
 # SPDX-License-Identifier: MIT
 # NEXTRIX pre-flight task file. GENERATED FILE, do not edit by hand.
 # Registry source: NX16-004 (declared in the registry).
+# Capture targets: 13 registry key(s), 3 service(s), 0 task(s); 18 function action(s) are opaque (internal targets are not declared in the registry model).
 # The capture ritual is MANDATORY (no mutation without verified prior state):
-# journal initialization, hardware/build reports, restore point and targeted
-# backups. It runs unconditionally BEFORE every category task file and is NOT
-# a user option. Failure policy: Halt (capture-completeness gate, ADR-006).
+# journal initialization, hardware/build reports, targeted backups, and (when
+# -IncludeRestorePoint is passed) System Restore protection enabling first, then a
+# restore point. Enabling protection removes DisableSR/DisableConfig if present;
+# those policy values are journaled and restorable, but the enablement itself has
+# no automated reverse path. If the host refuses protection the checkpoint is not
+# attempted, the emitted command throws and the playbook halts (errorAction: Halt).
+# Opaque function actions journal their own original state at apply time; the
+# declared capture surface is the generated registry/service/task target set.
+# It runs unconditionally BEFORE every category task file and is NOT a user option.
+# Failure policy: Halt (declared-capture gate, ADR-006).
 # Bundled NxCore modules (src/nxcore/*.ps1, see ../Executables/nxcore-manifest.json)
 # must be present in the playbook Executables/ directory at packaging time; the
 # generator does not copy binaries. Each !powerShell action is a fresh process,
@@ -12,14 +20,17 @@
 ---
 title: 'NEXTRIX NxCore pre-flight (mandatory capture ritual)'
 description: >
-  Journal initialization, hardware and build reports, System Restore point and
-  targeted backups, executed before any mutation. A failure halts the playbook.
+  Journal initialization, hardware and build reports, targeted backups, plus
+  System Restore protection enablement (policy values journaled; enablement has
+  no automated reverse path) and the restore point when -IncludeRestorePoint is
+  passed. A failure halts the playbook.
 actions:
   - !status: {status: 'NxCore pre-flight: journal, reports, backups'}
   - !powerShell:
     command: |
       foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Invoke-NxPreFlight -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal')
+      $pf = Invoke-NxPreFlight -IncludeRestorePoint -ServiceNames 'MapsBroker','SysMain','WSearch' -RegistryPaths 'HKCU:\Control Panel\Desktop','HKCU:\Control Panel\International\User Profile','HKCU:\Software\Microsoft\InputPersonalization','HKCU:\Software\Microsoft\Siuf\Rules','HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer','HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize','HKCU:\Software\Policies\Microsoft\Windows\CloudContent','HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AdvertisingInfo','HKLM:\SOFTWARE\Policies\Microsoft\Windows\AdvertisingInfo','HKLM:\SOFTWARE\Policies\Microsoft\Windows\CloudContent','HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection','HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization','HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal')
+      if (-not $pf.allComplete) { throw ('NEXTRIX pre-flight capture incomplete - refusing to mutate; failed step(s): ' + ((@($pf.steps | Where-Object { $_.outcome -eq 'Failed' } | ForEach-Object { $_.name })) -join ', ')) }
     exeDir: true
     wait: true
     runas: currentUserElevated
