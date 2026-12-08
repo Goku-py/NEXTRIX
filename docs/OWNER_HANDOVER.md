@@ -1,23 +1,23 @@
 # NEXTRIX — Owner Handover Report
 
-**Version:** v0.10.2 - **Date:** 2026-12-06
+**Version:** v0.10.2 + Phase B-I (2026-12-08) - **Date:** 2026-12-06 (surface counts updated 2026-12-08)
 **Status:** Phases 0–6 delivered per the master directive. **Owner hardware validation is pending — by design, owner-only.**
 
 ---
 
 ## 1. What NEXTRIX is
 
-An adaptive, hardware-aware Windows 11 optimization playbook: 282 registry-defined tweaks across 20 categories, delivered as an AME Wizard playbook, driven by a PowerShell 5.1 engine whose state journal is the sole rollback authority. Engineered for precision; nothing claims performance without owner evidence.
+An adaptive, hardware-aware Windows 11 optimization playbook: 286 registry-defined tweaks across 20 categories, delivered as an AME Wizard playbook, driven by a PowerShell 5.1 engine whose state journal is the sole rollback authority. Engineered for precision; nothing claims performance without owner evidence.
 
 ## 2. Implemented (verified, in-repo, CI-gated)
 
 | Area | What exists | Evidence |
 |---|---|---|
-| **Engine** | NxJournal (hash-chained, capture-refusal, only-if-ours, re-arm with archival), NxBuild (build/capability + edition/arch gates), NxHardware (read-only detection, uncertainty-marked), NxCompat (hardware/build/edition/architecture/excluded gates), NxVerify, NxRollback (4 scopes + category delegation + irreversible labeling), NxApply (10-step protocol, Plan mode, approval gate, function dispatcher), Import-NxCore.ps1 loader | 18 suites / **1,293 assertions**, validator 282 entries |
-| **Registry** | 20 categories, 282 entries, 32-field metadata; 242 SyntaxValidated / 40 Defined (each with a stated reason); banned targets + never-touch services enforced at build | `registry/*.json`, validator PASS |
-| **Playbook** | Generated AME source: 24 files + `playbook.png`, 4 wizard pages (Desktop/Laptop form factor + 3 checkbox pages), 12 wizard options (2 form factor + 10 checkboxes), 39 option-gated actions from 19 explicitly mapped tweaks, rollback CLI-only (no wizard page), presetExcluded entries excluded from the wizard, all checkboxes unchecked by default with `IsRequired="false"`, no `TopLine`/`BottomLine` in any feature page, `UseKernelDriver: false`, no security-neutralization requirements | `playbook/`, generator determinism test, package staging |
+| **Engine** | NxJournal (hash-chained, capture-refusal, only-if-ours, re-arm with archival), NxBuild (build/capability + edition/arch gates), NxHardware (read-only detection, uncertainty-marked), NxCompat (hardware/build/edition/architecture/excluded gates), NxVerify, NxRollback (4 scopes + category delegation + irreversible labeling), NxApply (10-step protocol, Plan mode, approval gate, function dispatcher), Import-NxCore.ps1 loader | 18 suites; focused Phase B-I run: Test-NX13 148 assertions, Test-NXBuild 31 assertions; full suite pending an elevated NX06 run |
+| **Registry** | 20 categories, 286 entries, 32-field metadata; 246 SyntaxValidated / 40 Defined (each with a stated reason); banned targets + never-touch services enforced at build | `registry/*.json`, validator PASS |
+| **Playbook** | Generated AME source: 24 files + `playbook.png`, 5 wizard pages (Desktop/Laptop form factor + 4 checkbox pages), 16 wizard options (2 form factor + 14 checkboxes), option-gated actions from the mapped tweaks (surface in `docs/PROJECT_ARCHITECTURE.md` §3.3.1), rollback CLI-only (no wizard page), presetExcluded entries excluded from the wizard, all checkboxes unchecked by default with `IsRequired="false"`, no `TopLine`/`BottomLine` in any feature page, `UseKernelDriver: false`, no security-neutralization requirements | `playbook/`, generator determinism test, package staging |
 | **NX18 Session Manager** | Detection, profile store, plan-first + `-Approved`, journaled apply, monitor/heartbeat, verified-step restore, cooldown, manual stop, integrity-gated crash recovery, protected-process guard (6 classes, no override) | 77 assertions |
-| **Tooling** | Registry validator, bounded test runner (per-suite timeouts, PS 5.1), matrix exporter (109 dependency edges; 12 symmetric conflict pairs), packager (28 engine pins, SHA256SUMS, bootstrap loader) | `tools/` |
+| **Tooling** | Registry validator, bounded test runner (per-suite timeouts, PS 5.1), matrix exporter (110 dependency edges, 116 rows, 4 topological layers; 12 symmetric conflict pairs), packager (28 engine pins, SHA256SUMS, bootstrap loader) | `tools/` |
 | **Docs** | Architecture, catalogue, classification, profiles, research (6 streams + synthesis), licensing, security policy, journal/rollback design, compatibility (hardware/Windows), packaging, testing guide, decisions (ADR-001…007) | Root + `docs/` + `research/` |
 
 ## 3. Not implemented / deliberately withheld (honest)
@@ -39,7 +39,7 @@ An adaptive, hardware-aware Windows 11 optimization playbook: 282 registry-defin
 
 ## 5. Manual testing instructions
 
-1. Read `MANUAL_TESTING_GUIDE.md` (282 per-tweak sheets; pre-flight section first). **Never test on a daily-driver machine; use a disposable VM or imaged physical disk.**
+1. Read `MANUAL_TESTING_GUIDE.md` (286 per-tweak sheets; pre-flight section first). **Never test on a daily-driver machine; use a disposable VM or imaged physical disk.**
 2. Start with NX16 (restore point, pre-flight, backups), then read-only reports, then CORE entries, then CONDITIONAL; ADVANCED/EXPERIMENTAL only after a snapshot.
 3. For each tweak: record pre-state → apply (`-Approved`) → verify per the sheet → inspect side effects → roll back (`Invoke-NxRollback -TweakId`) → verify exact original state → record evidence (journal seq, before/after, screenshots) in the guide's template.
 4. Run the static gate before and after: `powershell.exe -File tools\Test-NxAll.ps1` (18 suites) and `pwsh -File tools\Test-NxRegistry.ps1`.

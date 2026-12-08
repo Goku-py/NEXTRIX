@@ -2,7 +2,7 @@
 
 **Status:** generated artifact - do not edit by hand.
 **Generator:** `tools/Export-NxMatrices.ps1`
-**Source of truth:** `registry/NX*.json` (282 entries); declared conflicts only.
+**Source of truth:** `registry/NX*.json` (286 entries); declared conflicts only.
 **Regenerate:** `powershell.exe -NoProfile -File tools\Export-NxMatrices.ps1` (or `pwsh`).
 
 A declared conflict means two entries reach the same feature, target or mechanism: they are alternatives (select one) or one destroys the other's state. Being in an overlap group (section 5) is NOT a conflict - it is an ownership/coordination note.

@@ -2,6 +2,17 @@
 
 All notable changes to the NEXTRIX repository. Dates are ISO. Statuses follow the verification ladder in `TWEAK_CLASSIFICATION.md`.
 
+## 2026-12-08 - Phase B-I (Unreleased)
+
+Registry 282 → **286 entries**; wizard surface 5 pages / 14 checkboxes. No NEXTRIX modification has been applied to any machine.
+
+- **Permission split (audit P0-1).** `NX13-005` now writes location only; camera (`NX13-015`), microphone (`NX13-016`), contacts (`NX13-017`) and calendar (`NX13-018`) are four separate opt-in options on a new page 5 ("Permissions", 78-char description). Each option maps to exactly one capability, is unchecked by default, and writes nothing when unticked. The generator fails if a permission option targets more than one id.
+- **Laptop map reduced (audit P0-2).** The automatic laptop profile forces only USB selective suspend (`NX09-005`) and lid close (`NX09-010`). `NX06-012`, `NX07-002`, `NX07-012`, `NX07-015`, `NX08-006` and `NX09-004` are CLI-only and banned from every force-include/pre-check path (fail-closed).
+- **Registry value corrections.** `NX06-012` storage D3 `PreventD3` → `AllowD3`; `NX07-012` roaming aggressiveness `Lowest` → `Medium`; `NX07-015` transmit power default `Highest` → `DriverDefault` (no-op: no adapter probe, no registry write, outcome `Skipped`, nothing journaled); `NX08-006` Bluetooth remote wake `Disabled` → `Enabled`; `NX09-004` PCIe ASPM DC `0` → `2` (off on AC, maximum savings on battery).
+- **NX07/NX08 have no wizard option.** Their generated task files remain but are unreferenced by `main.yml`; every network and input tweak is CLI-only.
+- **Generator guards.** `Invoke-NxBuild.ps1` fails closed on: not exactly 14 checkboxes; not exactly 4 checkbox pages; more than 4 options per page; a checkbox placed on two pages; a permission option not mapping to exactly one capability; the laptop profile not matching `NX09-005`/`NX09-010`; any banned mutation in a force-include/pre-check path; plus the existing label/length/`TopLine` rules.
+- **Tests.** New `tools/selftests/Test-NXBuild.ps1`; NX06, NX07, NX08, NX09 and NX13 suites updated for the new surface and values. No test result is recorded in this entry.
+
 ## 2026-12-08 - Compliance baseline (Unreleased)
 
 Documentation and licensing only. No code, registry entry, generated playbook file or tooling was modified, and no build or test was run for this entry.

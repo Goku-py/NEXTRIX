@@ -1,6 +1,6 @@
 # NEXTRIX — Tweak Catalogue (PROPOSED)
 
-**Status:** v0.5 - Phases 0-6 complete (v0.7.0-rc). **Nothing has been applied to any machine.** Per-entry implementation status lives in `registry/*.json` (the source of truth: 282 entries; 242 SyntaxValidated / 40 Defined). This catalogue remains the reviewed inventory; evidence corrections from Phases 1-6 are applied below, and no performance evidence exists anywhere.
+**Status:** v0.5 - Phases 0-6 complete (v0.7.0-rc), Phase B-I applied. **Nothing has been applied to any machine.** Per-entry implementation status lives in `registry/*.json` (the source of truth: 286 entries; 246 SyntaxValidated / 40 Defined). This catalogue remains the reviewed inventory; evidence corrections from Phases 1-6 are applied below, and no performance evidence exists anywhere.
 **Conventions**
 
 - Entry status lives in `registry/*.json` (see the ladder in `TWEAK_CLASSIFICATION.md`); nothing in this repository holds an owner-gated status.
@@ -141,6 +141,8 @@ SysMain service config is owned by NX11-009; indexing scope by NX01-009.
 
 All adapter-level entries are **adapter-instance-parameterized** and preserve original values. No DNS-change latency claims (directive).
 
+**No wizard option — CLI-only.** None of NX07 appears in the current selection surface: the generated `nx07.yml` is not referenced by `main.yml` (the six power/network mutations are deliberately manual, never automatic). Same for NX08.
+
 | ID | Tweak | Class | Ev | Notes |
 |---|---|---|---|---|
 | NX07-001 | Adapter inventory & capability report | CORE | E1 | Read-only; exposes which advanced properties exist per driver |
@@ -169,6 +171,8 @@ All adapter-level entries are **adapter-instance-parameterized** and preserve or
 ## NX08 — Input & Peripherals
 
 USB selective suspend → NX09-005; IRQ affinity / MSI mode → NX17; USB hardware inventory → NX20-007.
+
+**No wizard option — CLI-only** (as for NX07): `nx08.yml` is not referenced by `main.yml`.
 
 | ID | Tweak | Class | Ev | Notes |
 |---|---|---|---|---|
@@ -269,13 +273,15 @@ Store, App Installer, WebView2 and runtime dependencies are **protected by defau
 
 Privacy changes are never described as performance improvements (directive).
 
+Phase B-I split the old combined permission option: `NX13-005` now writes **location only**, and camera, microphone, contacts and calendar are four separate opt-in options on wizard page 5 (`NX13-015`–`NX13-018`). Ticking one denies only that capability for packaged apps; an unticked option writes nothing, and no option force-allows.
+
 | ID | Tweak | Class | Ev | Notes |
 |---|---|---|---|---|
 | NX13-001 | Advertising ID disable | CONDITIONAL | E1 | Documented setting; per-user + policy path |
 | NX13-002 | Activity history disable | CONDITIONAL | E1 | Documented; per-user |
 | NX13-003 | Tailored experiences disable | CONDITIONAL | E1 | Documented |
 | NX13-004 | Diagnostic data level (Required vs Optional) | CONDITIONAL | E1 | Documented policy; enterprise interplay noted |
-| NX13-005 | Permission defaults (location/camera/mic/contacts/calendar) | CONDITIONAL | E1 | Report + selective policy; per-item consent |
+| NX13-005 | Location access permission default | CONDITIONAL | E1 | Location only - one capability per option; wizard label `Block location access`; opt-in, unchecked by default |
 | NX13-006 | App launch tracking policy | CONDITIONAL | E1 | Documented NoInstrumentation policy verified 2026-11-23 (W2-F); per-user layers stay E0 |
 | NX13-007 | General consent/ad-personalization toggles | CONDITIONAL | E1 | Documented policy layer verified 2026-11-23 (W2-F); community value layer labeled E0 in-entry |
 | NX13-008 | Feedback frequency configuration | CONDITIONAL | E1 | Documented setting |
@@ -285,6 +291,10 @@ Privacy changes are never described as performance improvements (directive).
 | NX13-012 | Cross-device experiences configuration | CONDITIONAL | E1 | Conflict-aware with NX12-004 |
 | NX13-013 | Telemetry-related scheduled tasks (selective) | CONDITIONAL | E0 | XREF NX11-006; per-task journal |
 | NX13-014 | Permission audit report | CORE | E1 | Read-only; feeds Privacy-Focused profile |
+| NX13-015 | Camera access permission default | CONDITIONAL | E1 | Own wizard option (page 5); force-deny only when ticked; unchecked by default |
+| NX13-016 | Microphone access permission default | CONDITIONAL | E1 | Own wizard option (page 5); force-deny only when ticked; unchecked by default |
+| NX13-017 | Contacts access permission default | CONDITIONAL | E1 | Own wizard option (page 5); force-deny only when ticked; unchecked by default |
+| NX13-018 | Calendar access permission default | CONDITIONAL | E1 | Own wizard option (page 5); force-deny only when ticked; unchecked by default |
 
 ## NX14 — Security Configuration
 
@@ -458,5 +468,5 @@ Phase 1 research-confirmed additions (each with source evidence in `research/sou
 
 ## Catalogue statistics (v0.1)
 
-282 registry entries across 20 categories (NX08-008 added 2026-11-23; NX18 category included) · risk mix: CORE ≈ 26%, CONDITIONAL ≈ 45%, ADVANCED ≈ 22%, EXPERIMENTAL ≈ 3%, TROUBLESHOOTING ≈ 5% · evidence: E1 ≈ 60%, E0 ≈ 40%, E2+ = 0 (none claimed; E2+ only via owner-supplied results).
+286 registry entries across 20 categories (NX08-008 added 2026-11-23; NX13-015…018 added 2026-12-08 by the Phase B-I permission split; NX18 category included) · risk mix: CORE ≈ 26%, CONDITIONAL ≈ 45%, ADVANCED ≈ 22%, EXPERIMENTAL ≈ 3%, TROUBLESHOOTING ≈ 5% · evidence: E1 ≈ 60%, E0 ≈ 40%, E2+ = 0 (none claimed; E2+ only via owner-supplied results).
 Implementation status per entry lives in `registry/*.json` (source of truth). Wave 1 (2026-11-23) implemented NX01/NX02/NX04/NX09/NX16 at the levels recorded there; evidence corrections applied to the rows above (NX01-010, NX02-002/-003/-007 → E1; NX02-005 → E0).

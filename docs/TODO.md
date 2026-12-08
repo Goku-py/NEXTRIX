@@ -68,7 +68,7 @@ Gate 4 result (2026-11-23): **PASSED** — 18/18 suites, **1,293 assertions, 0 f
 
 | # | Task | Notes |
 |---|---|---|
-| 5.1 | MANUAL_TESTING_GUIDE.md - **DONE** | 282 per-tweak sheets (0 missing/duplicate IDs), 33 code blocks parsed, evidence templates + performance appendix |
+| 5.1 | MANUAL_TESTING_GUIDE.md - **DONE** | 286 per-tweak sheets (0 missing/duplicate IDs), 33 code blocks parsed, evidence templates + performance appendix |
 | 5.2 | Matrix tooling + docs — **DONE** | `tools/Export-NxMatrices.ps1` → `DEPENDENCY_MATRIX.md` (109 edges, 4 topo layers, cycle PASS) + `CONFLICT_MATRIX.md` (12 symmetric pairs, 5 groups, 9 XREF overlaps, 5 curated hazards); deterministic 5.1/7 parity |
 | 5.3 | HARDWARE_COMPATIBILITY.md + WINDOWS_COMPATIBILITY.md — **DONE** | generated from registry + engine sources (168 hardware rows, 95 Windows rows); resolver gates for excludedHardware/builds.excluded/edition/arch added and live-verified |
 | 5.4 | Catalogue status sync - **DONE** | counts synced to registry truth (282 entries; 242 SyntaxValidated / 40 Defined); NX07 reversible fields + validator nested check |

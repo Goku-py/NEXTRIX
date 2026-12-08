@@ -16,7 +16,7 @@
 
 **Reading rules**
 
-1. "Supported" in this document means *the engine will attempt the entry and the registry declares how it is gated*. It does **not** mean validated on that hardware. No NEXTRIX entry holds any status above `SyntaxValidated`/`Defined` (242 `SyntaxValidated`, 40 `Defined`, 282 total, 2026-11-23) `[REG]`.
+1. "Supported" in this document means *the engine will attempt the entry and the registry declares how it is gated*. It does **not** mean validated on that hardware. No NEXTRIX entry holds any status above `SyntaxValidated`/`Defined` (246 `SyntaxValidated`, 40 `Defined`, 286 total, 2026-12-08) `[REG]`.
 2. No performance claim appears anywhere in this document, and none may be inferred from "supported".
 3. Where the registry and the engine disagree, both are stated and the gap is named. The gaps are recorded in §3.1 (gates outside `requiredHardware`), §5.5 (`excludedHardware` unread by the resolver) and §2.1 (no architecture gate).
 
@@ -140,7 +140,7 @@ Covered in §2.3 (NX04-008). Summary: read-only adapter topology and routing rep
 
 ## 3. Registry-declared hardware gates (complete list)
 
-25 of 282 entries declare `requiredHardware`; 1 declares `excludedHardware`. Full list, generated from the registry:
+25 of 286 entries declare `requiredHardware`; 1 declares `excludedHardware`. Full list, generated from the registry:
 
 | Entry | Name | Declared gate | Builds | Editions |
 |---|---|---|---|---|

@@ -1,6 +1,6 @@
 # NEXTRIX v0.10.2 / v0.11.0 - Detailed Fix & Improvement Plan
 
-**Status:** proposed, not started  
+**Status:** proposed, not started — **partially superseded 2026-12-08 (Phase B-I):** the workstream-A safety fixes (P0-1 permission split, P0-2 laptop map and values) are implemented; the gaming-page workstream is unstarted. Baseline counts in this plan (4 pages / 10 checkboxes / 282 entries) are superseded by the shipped **5 pages / 14 checkboxes / 286 entries**.
 **Source:** [AUDIT_REPORT_2026-12-06.md](AUDIT_REPORT_2026-12-06.md)  
 **Scope:** safety fixes, value corrections, wizard surface improvements, validation and release.  
 **Recommended release split:** v0.10.2 = safety hotfix (P0 + P1 values, no new page); v0.11.0 = Gaming & Performance page + catalogue hygiene.
@@ -59,7 +59,7 @@ Why split: the safety fixes can ship immediately without waiting for the page-la
    - sideEffects: location-dependent apps may stop; no camera/microphone impact.
    - technicalExplanation: state the scope decision and that other capabilities are separate explicit-consent CLI calls.
    - version: 1 -> 2.
-3. Change the q-location display text to "Location access" (<=40 chars). Keep the page description generic.
+3. Change the q-location display text to "Block location access" (<=40 chars). Keep the page description generic.
 4. Add a generator guard in New-NxPlaybookConf (after selectableById is built):
    - resolve the q-location bundle's actions;
    - if any is Set-NxAppPermissionDefaults and its permissions contains camera or microphone, throw with a clear message;
@@ -74,7 +74,7 @@ Why split: the safety fixes can ship immediately without waiting for the page-la
 **Acceptance**
 
 - Generated nx13.yml contains -Permissions 'location' only.
-- Generated playbook.conf still has 4 pages / 10 checkboxes.
+- Generated playbook.conf still has 5 pages / 14 checkboxes (the 4 pages / 10 checkboxes figure this acceptance was written against is superseded).
 - The negative test fails with the guard message.
 - No camera/microphone string in the q-location action.
 
@@ -248,7 +248,7 @@ Add a new selftest tools/selftests/Test-NxGenerator.ps1 with three negative case
 
 ### B1. Add the page
 
-**Current shape:** 4 pages, 10 checkboxes. **New shape:** 5 pages, 13 checkboxes.
+**Baseline when this plan was written:** 4 pages, 10 checkboxes (282 entries). **Shipped baseline since 2026-12-08 (Phase B-I):** 5 pages, 14 checkboxes, 286 entries. **New shape if this workstream proceeds as written:** 6 pages, 17 checkboxes — re-check the AME 8-page ceiling and the 4-options-per-page rule before adopting.
 
 Add to $UiBundles in [tools/Invoke-NxBuild.ps1](tools/Invoke-NxBuild.ps1#L609):
 

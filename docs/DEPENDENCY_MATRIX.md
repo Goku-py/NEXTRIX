@@ -2,18 +2,18 @@
 
 **Status:** generated artifact - do not edit by hand.
 **Generator:** `tools/Export-NxMatrices.ps1`
-**Source of truth:** `registry/NX*.json` (20 category files, 282 entries) and `registry/schema.json`.
+**Source of truth:** `registry/NX*.json` (20 category files, 286 entries) and `registry/schema.json`.
 **Regenerate:** `powershell.exe -NoProfile -File tools\Export-NxMatrices.ps1` (or `pwsh`).
 **Determinism:** ordinal sorts, no timestamps, UTF-8 without BOM, LF line endings.
 
 | Metric | Value |
 |---|---|
-| Registry entries | 282 |
+| Registry entries | 286 |
 | Entries declaring dependencies | 75 |
 | Dependency edges | 110 |
 | Entries that others depend on | 48 |
 | Rows in section 3 (has dependencies and/or dependents) | 116 |
-| Entries with an engine function action | 239 |
+| Entries with an engine function action | 243 |
 | Distinct applied engine functions | 200 |
 | Applied functions resolved to a src module | 196 |
 | Applied functions not found in src at export time | 4 |
@@ -204,7 +204,7 @@ These names are referenced by registry `apply.actions` but no `function <name>` 
 
 ## 4. Topological order
 
-Deterministic Kahn order over all 282 entries (dependencies first; ties broken by ordinal id). Flat order below; the 4 layer boundaries are where the ready set advanced. This order is a correctness reference for replay/rollback, not the playbook's wave order (categories are emitted in wave order by `tools/Invoke-NxBuild.ps1`; cross-category inversions are flagged in section 2).
+Deterministic Kahn order over all 286 entries (dependencies first; ties broken by ordinal id). Flat order below; the 4 layer boundaries are where the ready set advanced. This order is a correctness reference for replay/rollback, not the playbook's wave order (categories are emitted in wave order by `tools/Invoke-NxBuild.ps1`; cross-category inversions are flagged in section 2).
 
 ```text
   1. NX01-001
@@ -395,100 +395,104 @@ Deterministic Kahn order over all 282 entries (dependencies first; ties broken b
 186. NX13-012
 187. NX13-013
 188. NX13-014
-189. NX14-001
-190. NX14-002
-191. NX14-003
-192. NX14-004
-193. NX14-005
-194. NX14-006
-195. NX14-007
-196. NX14-008
-197. NX14-009
-198. NX14-010
-199. NX14-011
-200. NX14-012
-201. NX14-013
-202. NX14-014
-203. NX14-015
-204. NX15-001
-205. NX15-002
-206. NX15-003
-207. NX15-004
-208. NX15-005
-209. NX15-006
-210. NX15-007
-211. NX15-008
-212. NX15-009
-213. NX15-010
-214. NX15-011
-215. NX15-012
-216. NX15-013
-217. NX15-014
-218. NX16-001
-219. NX16-002
-220. NX16-003
-221. NX16-005
-222. NX16-006
-223. NX16-004
-224. NX16-007
-225. NX16-008
-226. NX16-009
-227. NX16-010
-228. NX16-011
-229. NX16-012
-230. NX16-013
-231. NX16-014
-232. NX16-015
-233. NX16-016
-234. NX16-017
-235. NX17-001
-236. NX17-002
-237. NX17-003
-238. NX17-004
-239. NX17-005
-240. NX17-006
-241. NX17-007
-242. NX17-008
-243. NX17-009
-244. NX17-010
-245. NX17-011
-246. NX17-012
-247. NX17-013
-248. NX17-014
-249. NX18-001
-250. NX18-002
-251. NX18-003
-252. NX18-005
-253. NX18-007
-254. NX18-008
-255. NX18-010
-256. NX18-011
-257. NX18-012
-258. NX19-001
-259. NX19-002
-260. NX19-003
-261. NX18-004
-262. NX19-004
-263. NX19-005
-264. NX18-006
-265. NX18-009
-266. NX19-006
-267. NX19-007
-268. NX19-008
-269. NX19-009
-270. NX19-010
-271. NX19-011
-272. NX20-001
-273. NX20-002
-274. NX20-003
-275. NX20-004
-276. NX20-005
-277. NX20-006
-278. NX20-007
-279. NX20-008
-280. NX20-009
-281. NX20-010
-282. NX20-011
+189. NX13-015
+190. NX13-016
+191. NX13-017
+192. NX13-018
+193. NX14-001
+194. NX14-002
+195. NX14-003
+196. NX14-004
+197. NX14-005
+198. NX14-006
+199. NX14-007
+200. NX14-008
+201. NX14-009
+202. NX14-010
+203. NX14-011
+204. NX14-012
+205. NX14-013
+206. NX14-014
+207. NX14-015
+208. NX15-001
+209. NX15-002
+210. NX15-003
+211. NX15-004
+212. NX15-005
+213. NX15-006
+214. NX15-007
+215. NX15-008
+216. NX15-009
+217. NX15-010
+218. NX15-011
+219. NX15-012
+220. NX15-013
+221. NX15-014
+222. NX16-001
+223. NX16-002
+224. NX16-003
+225. NX16-005
+226. NX16-006
+227. NX16-004
+228. NX16-007
+229. NX16-008
+230. NX16-009
+231. NX16-010
+232. NX16-011
+233. NX16-012
+234. NX16-013
+235. NX16-014
+236. NX16-015
+237. NX16-016
+238. NX16-017
+239. NX17-001
+240. NX17-002
+241. NX17-003
+242. NX17-004
+243. NX17-005
+244. NX17-006
+245. NX17-007
+246. NX17-008
+247. NX17-009
+248. NX17-010
+249. NX17-011
+250. NX17-012
+251. NX17-013
+252. NX17-014
+253. NX18-001
+254. NX18-002
+255. NX18-003
+256. NX18-005
+257. NX18-007
+258. NX18-008
+259. NX18-010
+260. NX18-011
+261. NX18-012
+262. NX19-001
+263. NX19-002
+264. NX19-003
+265. NX18-004
+266. NX19-004
+267. NX19-005
+268. NX18-006
+269. NX18-009
+270. NX19-006
+271. NX19-007
+272. NX19-008
+273. NX19-009
+274. NX19-010
+275. NX19-011
+276. NX20-001
+277. NX20-002
+278. NX20-003
+279. NX20-004
+280. NX20-005
+281. NX20-006
+282. NX20-007
+283. NX20-008
+284. NX20-009
+285. NX20-010
+286. NX20-011
 ```
 
 ## 5. Cycle check

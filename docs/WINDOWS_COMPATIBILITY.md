@@ -168,7 +168,7 @@ Every entry in every category uses `builds { min: 22631, max: 26300, excluded: [
 | NX19 Topology & Scheduling | 11 | 22631 | 26300 | — | none |
 | NX20 Hardware & Driver Mgmt | 11 | 22631 | 26300 | — | none |
 
-Totals: 282 entries · **1** entry with a non-default `min` (NX02-005) · **0** entries with `builds.excluded` non-empty · 0 entries outside 22631–26300 (validator-enforced).
+Totals: 286 entries · **1** entry with a non-default `min` (NX02-005) · **0** entries with `builds.excluded` non-empty · 0 entries outside 22631–26300 (validator-enforced).
 
 **Known gap:** the resolver honours `builds.min`/`max` but not `builds.excluded`; the generator *does* translate `excluded` into `!<build>` playbook gates `[CODE] Invoke-NxBuild.ps1:133-146`. With zero entries using `excluded`, the gap is currently inert. Flagged for the resolver owner.
 

@@ -1,7 +1,7 @@
 # NEXTRIX — Owner Manual Testing Guide
 
-**Document ID:** W5-A · **Version:** 1.0 · **Date:** 2026-11-23
-**Scope:** all 20 registry categories, 282 entries (`registry/NX01.json` … `registry/NX20.json`)
+**Document ID:** W5-A · **Version:** 1.0 · **Date:** 2026-11-23 (counts and the NX13 permission rows updated 2026-12-08, Phase B-I)
+**Scope:** all 20 registry categories, 286 entries (`registry/NX01.json` … `registry/NX20.json`)
 **Audience:** the project owner, performing physical testing on owner-controlled hardware
 **Status of this document:** procedure only. It grants no verification status to any entry.
 
@@ -499,7 +499,7 @@ Do **not** write `@($j.entries)` in Windows PowerShell 5.1; `.entries` is a `Lis
 
 ### 4.1 How these tables were produced
 
-Each row is generated from the registry entry itself: `id`, `name`, `risk`, `evidence`, `apply.actions`, `verify.procedure`, `rollback.procedure`, `dependencies`, `conflicts`, `restart`, `sideEffects` and `status`. Nothing is invented. The tables were mechanically checked so that every one of the 282 IDs appears exactly once (Appendix C).
+Each row is generated from the registry entry itself: `id`, `name`, `risk`, `evidence`, `apply.actions`, `verify.procedure`, `rollback.procedure`, `dependencies`, `conflicts`, `restart`, `sideEffects` and `status`. Nothing is invented. The tables were mechanically checked so that every one of the 286 IDs appears exactly once (Appendix C).
 
 Column meanings:
 
@@ -668,7 +668,7 @@ Fourteen entries are above CORE. Every mutation is adapter-parameterized and onl
 | NX07-012 | Wi-Fi roaming aggressiveness | CONDITIONAL | E1 | Set-Nx07WifiRoamingAggressiveness (aggressiveness=Lowest) | Re-read of the resolved keyword equals the requested driver value… | Only-if-ours restore of captured original | Dep NX07-001; Side: RF-environment dependent: behavior can change near roaming… |
 | NX07-013 | Wi-Fi preferred band | CONDITIONAL | E1 | Set-Nx07WifiPreferredBand (band=Prefer5GHz) | Re-read of the resolved keyword matches the requested display/registry value… | Only-if-ours restore of captured original | Dep NX07-001; Side: If the AP does not serve the preferred band… |
 | NX07-014 | Wi-Fi channel width | ADVANCED | E1 | Set-Nx07WifiChannelWidth (band=5,width=80) | Re-read of the resolved keyword equals the requested value… | Only-if-ours restore of captured original | Dep NX07-001; Side: AP- and interference-dependent; a width the AP cannot use… |
-| NX07-015 | Wi-Fi transmit power | CONDITIONAL | E1 | Set-Nx07WifiTransmitPower (strength=Highest) | Re-read of the resolved keyword matches the requested display value; the driver's level list is reported | Only-if-ours restore of captured original | Dep NX07-001; Side: Regulatory/driver caps apply; lower power can reduce usable… |
+| NX07-015 | Wi-Fi transmit power | CONDITIONAL | E1 | Set-Nx07WifiTransmitPower (strength=DriverDefault) | No-op by default: `DriverDefault` runs no adapter probe, writes no registry value, returns outcome `Skipped` and journals nothing (the driver's own level is the documented default); an explicit strength re-reads the resolved keyword and reports the driver's level list | Only-if-ours restore of captured original (nothing to restore in the default mode) | Dep NX07-001; Side: Regulatory/driver caps apply; lower power can reduce usable… |
 | NX07-016 | DNS configuration | CONDITIONAL | E1 | Set-Nx07DnsConfiguration | Re-read proves the interface's server lists equal the requested ones AND Resolve-DnsName answered… | Only-if-ours restore of captured original | Conflict NX07-021; Side: A non-answering resolver is rolled back automatically… |
 | NX07-017 | TCP auto-tuning & ECN inspection/config | ADVANCED | E1 | Set-Nx07TcpGlobalSetting | Re-parsed `netsh int tcp show global` matches each requested value… | Only-if-ours restore of captured original | Conflict NX07-021; Side: A non-default auto-tuning level or ECN mode changes stack… |
 | NX07-018 | MTU inspection & configuration | TROUBLESHOOTING | E1 | Set-Nx07InterfaceMtu | Re-read of Get-NetIPInterface returns the requested NlMtuBytes for the target interface/family… | Only-if-ours restore of captured original | Conflict NX07-021; Side: An MTU above what the path supports can drop large packets… |
@@ -776,9 +776,9 @@ Four entries are read-only or plan-only: NX11-005 task inventory, NX11-007 resou
 | NX12-013 | New-user app provisioning policy | CONDITIONAL | E1 | Get-Nx12RemovalPlan | Plan lists families with per-package provisioned/installed/protected state… | NOT journal-reversible; documented manual path | Dep NX12-002,NX12-014; Side: New profiles created after apply will not receive… |
 | NX12-014 | AppX dependency graph verification engine | CORE | E1 | Get-NxAppxDependencyGraph | Report returns readOnly=true with node/edge counts, protected node count, anomalies and focus verdicts… | None (read-only) | Read-only report; Side: None when used as a report |
 
-### 4.14 NX13 — Privacy & Telemetry (14 entries)
+### 4.14 NX13 — Privacy & Telemetry (18 entries)
 
-One entry is read-only (NX13-014 permission audit). Diagnostic-data level is edition-aware: Home/Pro stop at the documented Required floor rather than 0; record the edition. Task changes are selective and re-read per task. Cross-device experiences conflict with Phone Link removal (NX12-004). These are privacy changes; a configuration pass is not a privacy audit and must not be described as a performance change.
+One entry is read-only (NX13-014 permission audit). Diagnostic-data level is edition-aware: Home/Pro stop at the documented Required floor rather than 0; record the edition. Task changes are selective and re-read per task. Cross-device experiences conflict with Phone Link removal (NX12-004). **Permissions are one capability per entry:** NX13-005 is location only (wizard label `Block location access`), and NX13-015 camera, NX13-016 microphone, NX13-017 contacts, NX13-018 calendar are separate opt-in options; an unticked option writes nothing. These are privacy changes; a configuration pass is not a privacy audit and must not be described as a performance change.
 
 | ID | Name | Risk | Evidence | Apply | Verify (short) | Rollback (short) | Notes |
 |---|---|---|---|---|---|---|---|
@@ -786,7 +786,11 @@ One entry is read-only (NX13-014 permission audit). Diagnostic-data level is edi
 | NX13-002 | Activity history disable | CONDITIONAL | E1 | Invoke-NxRegistryTweak ×3 | Test-NxConfigurationState confirms all three values are DWord 0 after apply… | Journaled restore (exact original, only-if-ours) | Side: Activity history is no longer stored/roamed/uploaded… |
 | NX13-003 | Tailored experiences disable | CONDITIONAL | E1 | Invoke-NxRegistryTweak ×1 | Test-NxConfigurationState confirms the value is DWord 1 after apply… | Journaled restore (exact original, only-if-ours) | Side: Recommendations, tips and offers still appear but are no… |
 | NX13-004 | Diagnostic data level (edition-aware documented floor) | CONDITIONAL | E1 | Set-NxDiagnosticDataLevel (level=Minimal) | The function re-reads every written value via Test-NxConfigurationState and journals one verify entry… | Journaled restore (exact original, only-if-ours) | Side: On Home/Pro the diagnostics level stops at Required (1)… |
-| NX13-005 | App permission defaults (location/camera/microphone/contacts/calendar) | CONDITIONAL | E1 | Set-NxAppPermissionDefaults | The function re-reads each written value (Test-NxConfigurationState) and journals a verify entry per… | Journaled restore (exact original, only-if-ours) | Side: Force-deny blocks Windows (packaged) apps… |
+| NX13-005 | Location access permission default (location only) | CONDITIONAL | E1 | Set-NxAppPermissionDefaults (permissions=location, mode=Deny) | Test-NxConfigurationState re-reads LetAppsAccessLocation (expects DWord 2) and journals a verify entry… | Journaled restore (exact original, only-if-ours) | Side: Force-deny blocks packaged apps from location for every user and greys the Settings toggle… |
+| NX13-015 | Camera access permission default | CONDITIONAL | E1 | Set-NxAppPermissionDefaults (permissions=camera, mode=Deny) | Test-NxConfigurationState re-reads LetAppsAccessCamera (expects DWord 2) and journals a verify entry… | Journaled restore (exact original, only-if-ours) | Restart: Session; Side: Force-deny blocks packaged apps from the camera for every user; Win32 apps untouched… |
+| NX13-016 | Microphone access permission default | CONDITIONAL | E1 | Set-NxAppPermissionDefaults (permissions=microphone, mode=Deny) | Test-NxConfigurationState re-reads LetAppsAccessMicrophone (expects DWord 2) and journals a verify entry… | Journaled restore (exact original, only-if-ours) | Restart: Session; Side: Force-deny blocks packaged apps from the microphone for every user… |
+| NX13-017 | Contacts access permission default | CONDITIONAL | E1 | Set-NxAppPermissionDefaults (permissions=contacts, mode=Deny) | Test-NxConfigurationState re-reads LetAppsAccessContacts (expects DWord 2) and journals a verify entry… | Journaled restore (exact original, only-if-ours) | Restart: Session; Side: Force-deny blocks packaged apps from contacts for every user; stored data untouched… |
+| NX13-018 | Calendar access permission default | CONDITIONAL | E1 | Set-NxAppPermissionDefaults (permissions=calendar, mode=Deny) | Test-NxConfigurationState re-reads LetAppsAccessCalendar (expects DWord 2) and journals a verify entry… | Journaled restore (exact original, only-if-ours) | Restart: Session; Side: Force-deny blocks packaged apps from the calendar for every user; stored data untouched… |
 | NX13-006 | App launch tracking policy (non-Start_Track) | CONDITIONAL | E1 | Invoke-NxRegistryTweak ×1 | Test-NxConfigurationState confirms NoInstrumentation is DWord 1 after apply… | Journaled restore (exact original, only-if-ours) | Restart: Session; Side: Windows no longer records program usage for Start/search… |
 | NX13-007 | General consent & ad-personalization toggles | CONDITIONAL | E1 | Invoke-NxRegistryTweak ×2 | Test-NxConfigurationState confirms both values are DWord 1 after apply… | Journaled restore (exact original, only-if-ours) | Side: Websites no longer receive the user's language list… |
 | NX13-008 | Feedback frequency configuration | CONDITIONAL | E1 | Invoke-NxRegistryTweak ×3 | Test-NxConfigurationState confirms all three values are DWord as proposed… | Journaled restore (exact original, only-if-ours) | Side: Windows stops asking for feedback; the user can still send… |
@@ -1475,7 +1479,7 @@ Promotion is **owner-only** beyond `ConfigurationValidated`. The coordinator upd
 
 ### 7.2 Release gate checklist
 
-- [ ] All 282 entries have a current registry status and no contradictory catalogue text.
+- [ ] All 286 entries have a current registry status and no contradictory catalogue text.
 - [ ] Every entry intended for the release is at least `OwnerHardwareTested`.
 - [ ] Every performance claim maps to a `PerformanceTested` entry and a metric-matched record.
 - [ ] All `Defined` entries are either excluded from the release or documented as plan-only/read-only.
@@ -1596,7 +1600,7 @@ All commands assume an elevated Windows PowerShell 5.1 window at the repository 
 
 ### 9.3 Appendix C — Coverage audit
 
-Generated from `registry/NX01.json` … `registry/NX20.json` on 2026-11-23 (HEAD `744b87d`).
+Generated from `registry/NX01.json` … `registry/NX20.json` on 2026-11-23 (HEAD `744b87d`); the NX13 row and the total were updated 2026-12-08 for the Phase B-I permission split (NX13-015…018).
 
 | Category | Entries | `Defined` | No journaled mutation (read-only/additive/plan-only) | Reboot required |
 |---|---:|---:|---:|---:|
@@ -1612,7 +1616,7 @@ Generated from `registry/NX01.json` … `registry/NX20.json` on 2026-11-23 (HEAD
 | NX10 Thermal Management | 8 | 0 | 8 | 0 |
 | NX11 Background Activity & Services | 19 | 1 | 4 | 0 |
 | NX12 Windows Debloating | 14 | 0 | 4 | 0 |
-| NX13 Privacy & Telemetry | 14 | 0 | 1 | 1 |
+| NX13 Privacy & Telemetry | 18 | 0 | 1 | 1 |
 | NX14 Security Configuration | 15 | 0 | 8 | 4 |
 | NX15 Visual & Interface | 14 | 1 | 0 | 0 |
 | NX16 Maintenance & Recovery | 17 | 0 | 9 | 0 |
@@ -1620,12 +1624,12 @@ Generated from `registry/NX01.json` … `registry/NX20.json` on 2026-11-23 (HEAD
 | NX18 Game Session Manager | 12 | 1 | 5 | 0 |
 | NX19 CPU Topology & Scheduling | 11 | 0 | 8 | 0 |
 | NX20 Hardware & Driver Management | 11 | 0 | 11 | 0 |
-| **Total** | **282** | **40** | **83** | **26** |
+| **Total** | **286** | **40** | **83** | **26** |
 
 Mechanical check performed for this document:
 
 - Every ID from all 20 registry files appears in exactly one sheet row.
-- 282 registry IDs, 282 sheet rows, 0 missing, 0 duplicates.
+- 286 registry IDs, 286 sheet rows, 0 missing, 0 duplicates (282 at generation time on 2026-11-23; the four NX13 permission entries were added 2026-12-08).
 - The check is read-only: it parses the JSON files and the generated tables; it does not load or apply any tweak.
 
 ### 9.4 Appendix D — Known documentation and registry issues found while writing this guide
@@ -1633,7 +1637,7 @@ Mechanical check performed for this document:
 These are recorded for the coordinator. This guide does not modify the files involved.
 
 1. **Stale classification sentence.** `TWEAK_CLASSIFICATION.md` §3 says no entry holds a status beyond `CANDIDATE`; the registry actually has 242 `SyntaxValidated` and 40 `Defined`. The registry is authoritative.
-2. **Stale inventory counts in README.** `README.md` still says 272/273 candidates and “no NEXTRIX modification has been implemented or applied anywhere yet”; the registry now contains 282 entries and implemented engines. Documentation sync is a coordinator task.
+2. **Stale inventory counts in README.** `README.md` still says 272/273 candidates and "no NEXTRIX modification has been implemented or applied anywhere yet"; the registry contained 282 entries when this appendix was written and contains 286 now. Documentation sync is a coordinator task.
 3. **NX07 missing `reversible`.** 18 NX07 entries omit `rollback.reversible` — all except NX07-001, NX07-019, NX07-020 and NX07-021. Their rollback prose is clear, but a schema consumer should not rely on the field being present. The registry should add it or document the default.
 4. **Capture re-arm mismatch.** `STATE_JOURNAL.md` says a `restoredVerifiedUtc` marker re-arms capture. `Complete-NxJournalRestore` sets the marker, but `Initialize-NxJournal` still refuses a `Complete` journal without `-Force`. The workaround in §2.4 is a fresh journal root or snapshot. Static inspection only; not executed.
 5. **Null `ExpectedValue` binding.** `Test-NxConfigurationState`'s `-ExpectedValue` is mandatory without `[AllowNull()]`; `NxRollback.ps1` passes `$null` for values that never existed. This can throw and be journaled as a failed rollback step after the deletion already succeeded. See §3.7. Static inspection only; not executed.
