@@ -51,6 +51,67 @@ jobs:
           }
           Write-Output "generator deterministic: $($left.Count) files compared"
 
+      # Regenerate at the version in the committed playbook.conf and compare the
+      # committed Configuration/, playbook.conf, playbook.png and Executables/
+      # nxcore-manifest.json byte-for-byte (the manifest catches version,
+      # expectedFunctions and ordering drift; pins are verified separately).
+      - name: Committed playbook freshness
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $conf = Get-Content -LiteralPath 'playbook\playbook.conf' -Raw
+          if ($conf -notmatch '<Version>([^<]+)</Version>') { throw 'playbook/playbook.conf has no <Version>' }
+          $version = $Matches[1].Trim()
+          $gen = Join-Path $env:RUNNER_TEMP 'gen-committed'
+          Remove-Item -LiteralPath $gen -Recurse -Force -ErrorAction SilentlyContinue
+          & ./tools/Invoke-NxBuild.ps1 -Version $version -OutDir $gen
+          if ($LASTEXITCODE -ne 0) { throw "generator failed at committed version $version (exit $LASTEXITCODE)" }
+
+          function Get-PlaybookSubsetHashes([string]$Dir) {
+            $files = @(Get-ChildItem -LiteralPath (Join-Path $Dir 'Configuration') -Recurse -File)
+            foreach ($name in @('playbook.conf', 'playbook.png', 'Executables/nxcore-manifest.json')) {
+              $p = Join-Path $Dir $name
+              if (-not (Test-Path -LiteralPath $p)) { throw "missing $name under $Dir" }
+              $files += Get-Item -LiteralPath $p
+            }
+            $files | ForEach-Object {
+              '{0}  {1}' -f $_.FullName.Substring($Dir.Length + 1).Replace('\', '/'), (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash
+            } | Sort-Object
+          }
+          $committed = @(Get-PlaybookSubsetHashes (Resolve-Path 'playbook').Path)
+          $generated = @(Get-PlaybookSubsetHashes $gen)
+          $diff = @(Compare-Object -ReferenceObject $committed -DifferenceObject $generated -CaseSensitive)
+          if ($diff.Count -gt 0) {
+            $diff | Format-Table -AutoSize | Out-String -Width 200 | Write-Output
+            throw "committed playbook is stale at v$version ($($diff.Count) difference(s)); regenerate with tools\Invoke-NxBuild.ps1 -Version $version"
+          }
+          Write-Output "committed playbook matches generator at v${version}: $($committed.Count) files compared"
+
+      # Every manifest pin must match the file it references in a fresh checkout.
+      - name: Manifest pin verification
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $manifestPath = 'playbook\Executables\nxcore-manifest.json'
+          $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+          $pins = @($manifest.files)
+          if ($pins.Count -eq 0) { throw "$manifestPath lists no files" }
+          $bad = New-Object System.Collections.Generic.List[string]
+          foreach ($pin in $pins) {
+            $source = [string]$pin.source
+            $path = Join-Path (Get-Location).Path ($source.Replace('/', '\'))
+            if (-not (Test-Path -LiteralPath $path)) { $bad.Add("missing source: $source"); continue }
+            $actual = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actual -ne ([string]$pin.sha256).ToLowerInvariant()) {
+              $bad.Add("SHA-256 mismatch: $source (manifest $($pin.sha256), actual $actual)")
+            }
+          }
+          if ($bad.Count -gt 0) {
+            foreach ($b in $bad) { Write-Output "  ERROR: $b" }
+            throw "manifest pin verification failed ($($bad.Count) problem(s)) in $manifestPath"
+          }
+          Write-Output "manifest pins verified: $($pins.Count) file(s) match $manifestPath"
+
       - name: Self-test suites
         shell: powershell
         timeout-minutes: 20
