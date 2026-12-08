@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # NEXTRIX category task file. GENERATED FILE, do not edit by hand.
-# Source: registry/NX16.json (Maintenance & Recovery). Playbook version 0.11.0.
+# Source: registry/NX16.json (Maintenance & Recovery). Playbook version 0.11.1.
 # No playbook-visible actions; this task is not referenced by main.yml.
 # CLI-only entries are documented below as comments; the playbook never runs them.
 # Routed out of this file: NX16-004 -> Tasks/nxcore.yml (unconditional pre-flight); NX16-013 -> CLI-only rollback (not an install action), NX16-014 -> CLI-only rollback (not an install action), NX16-015 -> CLI-only rollback (not an install action), NX16-016 -> CLI-only rollback (not an install action)
