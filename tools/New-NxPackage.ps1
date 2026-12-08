@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: MIT
 #Requires -Version 5.1
 <#
     New-NxPackage.ps1 - build the NEXTRIX release package staging tree.
@@ -20,9 +21,12 @@
          dependency order. This keeps the mandated Executables\NxCore\ layout
          functional without touching the generator (integration note in
          docs/PACKAGING.md).
-      5. Write PACKAGING-NOTES.txt with the exact owner-side .apbx command.
-      6. Write SHA256SUMS.txt (sha256, relative forward-slash paths, sorted).
-      7. Optionally write <OutDir>\NEXTRIX-v<v>-inspect.zip for content review
+      5. Stage LICENSE and THIRD-PARTY-NOTICES.md when present, then assert the
+         stage contains no banned binaries or unexpected file types (fail closed
+         BEFORE SHA256SUMS.txt is written).
+      6. Write PACKAGING-NOTES.txt with the exact owner-side .apbx command.
+      7. Write SHA256SUMS.txt (sha256, relative forward-slash paths, sorted).
+      8. Optionally write <OutDir>\NEXTRIX-v<v>-inspect.zip for content review
          (Compress-Archive; NOT the playbook container).
 
     Safety: this tool never executes the playbook, downloads anything, or runs
@@ -261,6 +265,54 @@ if ($errors.Count -gt 0) {
 }
 
 # ----------------------------------------------------------------------------
+# 5b. Optional root policy files (authored at the repository root)
+# ----------------------------------------------------------------------------
+$policyDocs = @()
+foreach ($name in @('LICENSE', 'THIRD-PARTY-NOTICES.md')) {
+    $src = Join-Path $repoRoot $name
+    if (Test-Path -LiteralPath $src) {
+        Copy-Item -LiteralPath $src -Destination (Join-Path $stage $name) -Force
+        $policyDocs += $name
+    }
+}
+
+# ----------------------------------------------------------------------------
+# 5c. Content scan (fail closed): no banned binaries, no unknown file types.
+#     Runs before SHA256SUMS.txt so a rejected stage never gets a sums file.
+# ----------------------------------------------------------------------------
+$bannedExtensions  = @('.exe', '.msi', '.sys', '.dll', '.com', '.scr', '.msix', '.appx', '.apbx', '.cab', '.zip', '.7z')
+$bannedNamePatterns = @('AME*.exe', '*wizard*.exe', '*installer*.exe')
+$allowedExtensions = @('.ps1', '.psm1', '.json', '.yml', '.yaml', '.conf', '.png', '.txt', '.md', '.xml')
+# Extensionless policy files are legitimate; every other extensionless file is not.
+$allowedExtensionless = @('LICENSE', 'NOTICE')
+$scanErrors = New-Object System.Collections.Generic.List[string]
+$scannedCount = 0
+foreach ($f in @(Get-ChildItem -LiteralPath $stage -Recurse -File | Sort-Object -Property FullName)) {
+    $scannedCount++
+    $rel = Get-NxRelPath $stage $f.FullName
+    $bannedName = $null
+    foreach ($pattern in $bannedNamePatterns) {
+        if ($f.Name -like $pattern) { $bannedName = $pattern; break }
+    }
+    if ($null -ne $bannedName) { $scanErrors.Add("banned executable name (pattern '$bannedName'): $rel"); continue }
+    $ext = $f.Extension.ToLowerInvariant()
+    if ($bannedExtensions -contains $ext) { $scanErrors.Add("banned binary type '$ext': $rel"); continue }
+    if ($ext -eq '') {
+        if ($allowedExtensionless -notcontains $f.Name) { $scanErrors.Add("unexpected extensionless file: $rel") }
+        continue
+    }
+    if ($allowedExtensions -notcontains $ext) {
+        $scanErrors.Add("unexpected file type '$ext' (allowed: $($allowedExtensions -join ', ')): $rel")
+    }
+}
+if ($scanErrors.Count -gt 0) {
+    Write-Output 'PACKAGE SCAN FAILED (banned or unexpected content in the staging tree):'
+    foreach ($e in $scanErrors) { Write-Output "  ERROR: $e" }
+    exit 1
+}
+Write-Output "==> content scan: $scannedCount staged file(s), no banned types"
+
+# ----------------------------------------------------------------------------
 # 6. PACKAGING-NOTES.txt (written before SHA256SUMS so it is covered by it)
 # ----------------------------------------------------------------------------
 $configYmlCount = @($configFiles | Where-Object { $_.Name -like '*.yml' }).Count
@@ -284,7 +336,7 @@ WHAT IS INSIDE
   Executables/NxCoreBootstrap.ps1        loader the generated playbook picks up (see below)
   SHA256SUMS.txt                         sha256 of every file in this tree (self-excluded)
   PACKAGING-NOTES.txt                    this file
-
+{{POLICYLINES}}
 RUNTIME ENGINE LAYOUT
   The generated playbook dot-sources every Nx*.ps1 in the Executables directory
   (exeDir: true). The engine therefore cannot sit only in a subdirectory:
@@ -349,11 +401,19 @@ $notesText = $notesText.Replace('{{MATCH}}', [string]$hashMatched)
 $notesText = $notesText.Replace('{{MISMATCH}}', [string]$hashMismatched)
 $notesText = $notesText.Replace('{{UNPINNEDLINE}}', $unpinnedLine)
 $notesText = $notesText.Replace('{{STAGE}}', $stage)
+$policyLines = ''
+if ($policyDocs -contains 'LICENSE') {
+    $policyLines += ("  LICENSE".PadRight(41) + "MIT license text (SPDX: MIT)`n")
+}
+if ($policyDocs -contains 'THIRD-PARTY-NOTICES.md') {
+    $policyLines += ("  THIRD-PARTY-NOTICES.md".PadRight(41) + "third-party attributions and licence texts`n")
+}
+$notesText = $notesText.Replace('{{POLICYLINES}}', $policyLines)
 $notesText = $notesText.Replace("`r`n", "`n").Replace("`n", "`r`n")
 Write-NxTextFile (Join-Path $stage 'PACKAGING-NOTES.txt') $notesText
 
 # ----------------------------------------------------------------------------
-# 7. SHA256SUMS.txt (sorted, relative, self-excluded)
+# 8. SHA256SUMS.txt (sorted, relative, self-excluded)
 # ----------------------------------------------------------------------------
 $allStageFiles = @(Get-ChildItem -LiteralPath $stage -Recurse -File | Sort-Object -Property FullName)
 $sumRel = @()
@@ -378,7 +438,7 @@ $finalFiles = @(Get-ChildItem -LiteralPath $stage -Recurse -File)
 $sumCount = $sumLines.Count
 
 # ----------------------------------------------------------------------------
-# 8. Optional inspect zip (clearly NOT the playbook container)
+# 9. Optional inspect zip (clearly NOT the playbook container)
 # ----------------------------------------------------------------------------
 $inspectZip = Join-Path $OutDir "NEXTRIX-v$Version-inspect.zip"
 try {
@@ -397,6 +457,8 @@ Write-Output "Files in staging (including SHA256SUMS.txt): $($finalFiles.Count)"
 Write-Output "Configuration files: $($configFiles.Count)"
 Write-Output "Engine modules in Executables/NxCore: $($copiedEngine.Count)"
 Write-Output "Manifest hash sync: $hashMatched matched, $hashMismatched mismatched, $(@($hashUnpinned).Count) unpinned (not in manifest)."
+Write-Output "Policy files staged: $(if ($policyDocs.Count -gt 0) { @($policyDocs) -join ', ' } else { 'none present' })"
+Write-Output "Content scan: $scannedCount file(s), no banned types"
 Write-Output "SHA256SUMS entries: $sumCount"
 Write-Output "Inspect zip (NOT the playbook container): $inspectZip"
 Write-Output ''
