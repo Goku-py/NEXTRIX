@@ -4,11 +4,12 @@
     NX13.ps1 - NEXTRIX Privacy & Telemetry category functions.
 
     Entries implemented here as functions (complex, edition-aware, selective or
-    read-only): NX13-004 (diagnostic data level), NX13-005 (app permission
-    defaults), NX13-013 (telemetry tasks, plus the delegated rollback engine) and
-    NX13-014 (read-only permission audit). Entries NX13-001/002/003/006/007/008/
-    009/010/011/012 are declarative registry actions in registry/NX13.json and are
-    applied by the engine pipeline in NxApply.ps1.
+    read-only): NX13-004 (diagnostic data level), NX13-005 (location permission
+    default) with NX13-015/016/017/018 (camera/microphone/contacts/calendar
+    permission defaults, one capability each), NX13-013 (telemetry tasks, plus the
+    delegated rollback engine) and NX13-014 (read-only permission audit). Entries
+    NX13-001/002/003/006/007/008/009/010/011/012 are declarative registry actions
+    in registry/NX13.json and are applied by the engine pipeline in NxApply.ps1.
 
     Dependencies (dot-source AFTER the core modules, Import-NxCore order):
       NxJournal.ps1  -> Capture-NxRegistryValue, Add-NxJournalEntry, Read-NxJournal
@@ -358,13 +359,14 @@ function Get-NxAppPermissionState {
 function Set-NxAppPermissionDefaults {
     <#
     .SYNOPSIS
-        NX13-005: force-deny (2) or return to user-control (0) selected AppPrivacy
-        capability defaults, per capability, journaled.
+        NX13-005 (and NX13-015..018): force-deny (2) or return to user-control (0)
+        one selected AppPrivacy capability default, journaled.
     .DESCRIPTION
-        -Permissions is mandatory: per-item consent is structural, not a blanket
-        sweep. Writes only the documented "default for all apps" value for each
-        selected capability. Per-app override lists are NX11-002 territory and are
-        never written. Returns the pre-change report plus per-capability results.
+        -Permissions is mandatory and the registry passes exactly one capability per
+        entry: per-item consent is structural, not a blanket sweep. Writes only the
+        documented "default for all apps" value for each selected capability. Per-app
+        override lists are NX11-002 territory and are never written. Returns the
+        pre-change report plus per-capability results.
     #>
     [CmdletBinding(SupportsShouldProcess = $true)]
     param(
