@@ -1359,15 +1359,20 @@ function Set-Nx07WifiChannelWidth {
 }
 
 function Set-Nx07WifiTransmitPower {
-    <# NX07-015 - Transmit power level. Driver-exposed strengths only; CONDITIONAL. #>
+    <# NX07-015 - Transmit power level. Driver-exposed strengths only; CONDITIONAL.
+       DriverDefault writes nothing: the driver's own level is the documented default,
+       so there is no override to journal or undo. #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string]$JournalRoot,
-        [ValidateSet('Lowest', 'Low', 'Medium', 'High', 'Highest')][string]$Strength = 'Highest',
+        [ValidateSet('DriverDefault', 'Lowest', 'Low', 'Medium', 'High', 'Highest')][string]$Strength = 'DriverDefault',
         [string]$AdapterName = '', [int]$InterfaceIndex = 0,
         [string[]]$Profiles = @(), [string]$TweakVersion = '1', [string]$Approval = 'Selection', [switch]$Approved,
         [switch]$RestartAdapter
     )
+    if ($Strength -eq 'DriverDefault') {
+        return [pscustomobject]@{ tweakId = 'NX07-015'; outcome = 'Skipped'; reason = 'DriverDefault: no override requested - the driver level is left untouched and nothing is journaled'; notices = @() }
+    }
     if (-not $Approved) { throw "tweak NX07-015: real application requires -Approved (nothing applies without explicit approval evidence)" }
     $sel = Get-Nx07AdapterSelection -AdapterName $AdapterName -InterfaceIndex $InterfaceIndex -Require 'Wifi'
     if ($sel.targets.Count -eq 0) { return [pscustomobject]@{ tweakId = 'NX07-015'; outcome = 'Skipped'; reason = 'no eligible Wi-Fi adapter matched'; notices = @($sel.notices) } }

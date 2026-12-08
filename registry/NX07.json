@@ -948,7 +948,7 @@
             "type": "function",
             "function": "Set-Nx07WifiRoamingAggressiveness",
             "parameters": {
-              "aggressiveness": "Lowest"
+              "aggressiveness": "Medium"
             }
           }
         ]
@@ -1149,10 +1149,10 @@
       "kind": "configuration",
       "description": "Sets the driver-exposed transmit-power keyword to a named strength on the chosen Wi-Fi adapter.",
       "objective": "Expose the transmit-power preference where the driver documents named levels, with regulatory limits acknowledged.",
-      "technicalExplanation": "Wi-Fi only. Resolves the first exposed keyword from *TransmitPower / TxPowerLevel (observed on MediaTek) / TransmitPowerLevel / TransmitPower, then maps Lowest/Low/Medium/High/Highest by DISPLAY NAME ('1. Highest', '2. Lowest', ...). Name mapping is deliberate: some drivers number their levels in the opposite direction from the strength, so an integer guess would invert the request. Regulatory and driver ceilings always win - the written value is only what the driver enumerates. Reducing power is a legitimate configuration for coverage shaping; increasing it cannot exceed the regulatory/driver cap and NEXTRIX makes no range or outcome claim. CONDITIONAL, offered, never automatic. Writes use -NoRestart.",
+      "technicalExplanation": "Wi-Fi only. Resolves the first exposed keyword from *TransmitPower / TxPowerLevel (observed on MediaTek) / TransmitPowerLevel / TransmitPower, then maps Lowest/Low/Medium/High/Highest by DISPLAY NAME ('1. Highest', '2. Lowest', ...). Name mapping is deliberate: some drivers number their levels in the opposite direction from the strength, so an integer guess would invert the request. Regulatory and driver ceilings always win - the written value is only what the driver enumerates. Reducing power is a legitimate configuration for coverage shaping; increasing it cannot exceed the regulatory/driver cap and NEXTRIX makes no range or outcome claim. CONDITIONAL, offered, never automatic. Writes use -NoRestart. The declared default is DriverDefault: it writes nothing and leaves the driver's own level untouched, so this entry only changes power when the owner explicitly requests a named strength.",
       "modificationType": "function",
       "defaultState": "Driver default (commonly the highest permitted level).",
-      "proposedState": "Named strength on the resolved transmit-power keyword.",
+      "proposedState": "No override by default (DriverDefault writes nothing, so the driver's own level stays in place); a named strength is written only when the owner explicitly asks for one.",
       "risk": "CONDITIONAL",
       "evidence": "E1",
       "profiles": [
@@ -1193,7 +1193,7 @@
             "type": "function",
             "function": "Set-Nx07WifiTransmitPower",
             "parameters": {
-              "strength": "Highest"
+              "strength": "DriverDefault"
             }
           }
         ]

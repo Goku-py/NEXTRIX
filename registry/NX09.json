@@ -105,7 +105,7 @@
       "builds": { "min": 22631, "max": 26300, "excluded": [] },
       "dependencies": [], "conflicts": [],
       "privileges": "Admin", "restart": "None",
-      "apply": { "actions": [ { "type": "function", "function": "Set-NxPcieAspm", "parameters": { "acValue": 0, "dcValue": 0, "schemeGuid": "SCHEME_CURRENT" } } ] },
+      "apply": { "actions": [ { "type": "function", "function": "Set-NxPcieAspm", "parameters": { "acValue": 0, "dcValue": 2, "schemeGuid": "SCHEME_CURRENT" } } ] },
       "verify": { "procedure": "powercfg /query re-read of the setting returns the chosen AC and DC indexes; journal verify entry records Verified with both planes." },
       "rollback": { "procedure": "Invoke-Nx09Rollback -TweakId NX09-004 restores the journaled original AC and DC indexes per plane, only-if-ours (a plane changed by the user or another tool after apply is reported diverged, never clobbered).", "reversible": true },
       "originalState": { "method": "Both the AC and DC index captured separately from powercfg /query BEFORE any change (fail-closed parse) and journaled in the original descriptor." },

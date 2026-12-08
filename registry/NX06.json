@@ -333,7 +333,7 @@
       "builds": { "min": 22631, "max": 26300, "excluded": [] },
       "dependencies": [], "conflicts": [],
       "privileges": "Admin", "restart": "None",
-      "apply": { "actions": [ { "type": "function", "function": "Set-NxStorageD3Policy", "parameters": { "mode": "PreventD3" } } ] },
+      "apply": { "actions": [ { "type": "function", "function": "Set-NxStorageD3Policy", "parameters": { "mode": "AllowD3" } } ] },
       "verify": { "procedure": "The registry value re-reads as the requested DWord (kind DWord); the report also shows the per-disk applicability list, powercfg /a S0 evidence and the read-only plan disk-idle values. An S0-less platform is skipped, never written." },
       "rollback": { "procedure": "Invoke-NxRollback -TweakId NX06-012 restores the exact journaled value or deletes it when absent before apply (returning to the documented 'unconfigured' state); only-if-ours, divergence reported.", "reversible": true },
       "originalState": { "method": "StorageD3InModernStandby existence/kind/value, powercfg /a raw output, per-disk bus/media applicability and read-only plan disk-idle values captured before any write." },

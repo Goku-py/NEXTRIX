@@ -309,7 +309,7 @@
       "restart": "Reboot",
       "apply": {
         "actions": [
-          { "type": "function", "function": "Set-NxBluetoothPowerPolicy", "parameters": { "remoteWake": "Disabled" } }
+          { "type": "function", "function": "Set-NxBluetoothPowerPolicy", "parameters": { "remoteWake": "Enabled" } }
         ]
       },
       "verify": {
