@@ -1,6 +1,6 @@
 # NEXTRIX — Project Architecture
 
-**Status:** v0.2 DRAFT PROPOSAL — owner decisions ADR-002/003/006 recorded; Phase 1 research reconciled (2026-11-23). Pending: owner approval of the catalogue.
+**Status:** v0.2 DRAFT PROPOSAL - owner decisions ADR-002/003/006 recorded; Phase 1 research reconciled (2026-11-23). Revised through Phase C (2026-12-08): emission model, security hardening, matrix and CI gates. Pending: owner hardware validation of the catalogue.
 **Engine (ADR-002/ADR-006):** AME Wizard playbook — **NxJournal/NxRollback is the sole rollback authority** (the platform provides no standardized uninstall). **Targets (ADR-003):** Windows 11 23H2 (22631), 24H2 (26100), 25H2 (26200), 26H2 (26300). Insider builds: experimental.
 **Nothing in this document has been implemented or applied.**
 
@@ -84,7 +84,7 @@ Native PowerShell, no external dependencies. Fails the build on:
 
 ### 3.3 Playbook build (`tools/Invoke-NxBuild.ps1`)
 
-Generates AME Wizard playbook source from the registry (modular per-category feature files, shared logic separated per directive Section 12), declares supported builds, and enforces the Section 15 preset exclusions **mechanically**: any tweak flagged `presetExcluded: true` cannot be emitted into a preset feature group — it can only exist as an individually selected, explained, consent-gated feature. Page/action schema follows the documented AME v0.8.4 feature model (`r6-hone-amewizard.md`).
+Generates AME Wizard playbook source from the registry (modular per-category feature files, shared logic separated per directive Section 12), declares supported builds, and enforces the Section 15 preset exclusions **mechanically**: any tweak flagged `presetExcluded: true` cannot be emitted into a preset feature group — it can only exist as an individually selected, explained, consent-gated feature. Page/action schema follows the documented AME v0.8.4 feature model (`r6-hone-amewizard.md`). Every selectable entry is emitted: wizard-mapped entries as option-gated actions, the read-only `NX04-008` ungated, and CLI-only entries as non-executing comment blocks (§3.3.2).
 
 #### 3.3.1 Approved selection surface (Phase B-I)
 
@@ -98,11 +98,20 @@ Five pages: one form-factor radio page and **four checkbox pages with fourteen c
 | 4 - 03 Background & Maintenance | 69 | Background apps (NX01-008); Windows services (NX11-008/009/016); Delivery Optimization (NX01-011); Storage Sense policy (NX06-004) |
 | 5 - Permissions | 77 | Camera access (NX13-015); Microphone access (NX13-016); Contacts access (NX13-017); Calendar access (NX13-018) |
 
-Overlap rules: Activity, Telemetry and Advertising targets are disjoint; `DiagTrack` is in no checkbox; Services owns WSearch/SysMain/Maps; indexing scope stays CLI-only. IPv6, IPv4 preference and Teredo remain CLI-only and mutually exclusive. Notifications and Explorer views are excluded. Form-factor targets are never checkbox members. Each permission checkbox maps to exactly one capability id. NX07 (network) and NX08 (input/peripherals) have **no wizard option at all**: their generated task files are not referenced by `main.yml`, so every NX07/NX08 tweak is CLI-only.
+Overlap rules: Activity, Telemetry and Advertising targets are disjoint; `DiagTrack` is in no checkbox; Services owns WSearch/SysMain/Maps; indexing scope is report-only. IPv6, IPv4 preference and Teredo remain CLI-only and mutually exclusive. Notifications and Explorer views are excluded. Form-factor targets are never checkbox members. Each permission checkbox maps to exactly one capability id. NX07 (network) and NX08 (input/peripherals) have **no wizard option at all**: their generated task files are not referenced by `main.yml`, so every NX07/NX08 tweak is CLI-only.
 
 Documented selection profiles (no interactive preset control): **Minimal** - form factor only (no checkboxes); **Balanced** - Activity history, Suggested apps & tips, Visual effects, Background apps, Delivery Optimization; **Privacy-focused** - Activity history, Telemetry & diagnostics, Advertising & tailored content, Block location access, Suggested apps & tips, Background apps, Windows services. No permission capability is preset.
 
-The generator fails closed unless there are **exactly 14 checkboxes on 4 checkbox pages** (plus the form-factor radio, 5 wizard pages against the AME 8-page ceiling, layout 4/2/4/4), at most 4 options per page, every checkbox placed on exactly one page, no `CheckboxPage` carries `TopLine`/`BottomLine` with more than 3 options (an AME load-time rule asserted on the rendered XML), labels <= 40 characters, descriptions 50-85 characters, every permission option targets exactly one capability, **both form-factor profiles are pinned** (`ff-laptop` = NX09-005 + NX09-010, `ff-desktop` = NX09-002, which creates and activates the NEXTRIX Ultimate Performance plan; read-only diagnostics exempt), no banned mutating tweak (NX06-012, NX07-002, NX07-012, NX07-015, NX08-006, NX09-004) appears in any force-include or pre-check path, every mapped id exists and is emit-able, no id belongs to two checkboxes, and no form-factor target is also a checkbox member.
+The generator fails closed unless there are **exactly 14 checkboxes on 4 checkbox pages** (plus the form-factor radio, 5 wizard pages against the AME 8-page ceiling, layout 4/2/4/4), at most 4 options per page, every checkbox placed on exactly one page, no `CheckboxPage` carries `TopLine`/`BottomLine` with more than 3 options (an AME load-time rule asserted on the rendered XML), labels <= 40 characters, descriptions 50-85 characters, every permission option targets exactly one capability, **both form-factor profiles are pinned** (`ff-laptop` = NX09-005 + NX09-010, `ff-desktop` = NX09-002, which creates and activates the NEXTRIX Ultimate Performance plan; read-only diagnostics exempt), no banned mutating tweak (NX06-012, NX07-002, NX07-012, NX07-015, NX08-006, NX09-004) appears in any force-include or pre-check path, every mapped id exists and is emit-able, no id belongs to two checkboxes, and no form-factor target is also a checkbox member. Every service action must declare entry-level `serviceTargets` with concrete, duplicate-free names that pass the schema's never-touch list; an unresolved placeholder in an emitted entry fails generation; and `$UiAlwaysRun` may contain only entries that are read-only (`modificationType: none`) and not `presetExcluded`.
+
+#### 3.3.2 Emission model
+
+- **Wizard-mapped entries** are emitted as actions gated on their checkbox or form-factor option (`option: '...'`), so an unselected choice never runs.
+- **`$UiAlwaysRun`** is a generator-owned set of entries emitted with no option. It currently contains only `NX04-008` (the read-only hybrid-graphics report, `Get-NxHybridGraphicsReport`), so the diagnostic runs for both Desktop and Laptop.
+- **CLI-only entries** are still emitted into their category task file, but only as comments: the entry header, a `CLI:` invocation line for the bundled engine, and `CLI-only: not a wizard option, never executed by this playbook`. The block carries no `option` and no action, so the playbook never runs it. Generated headers state the split (for example NX13: 18 selectable = 13 playbook-visible + 5 CLI-only; NX15: 14 = 3 + 11; NX01: 15 = 3 + 12; NX02: 12 = 0 + 12; NX04: 23 = 1 + 22).
+- **`serviceTargets`** is validated data, not prose: any entry whose actions touch a service declares its targets at entry level; the validator accepts concrete service names only, rejects duplicates, and enforces the never-touch list. `NX06-006` declares `wuauserv`, `UsoSvc`, `BITS` and is CLI-only, so it does not add to the pre-flight capture set.
+- **Placeholders fail closed:** the generator throws on an unresolved placeholder in an emitted entry except the documented output-location placeholders, which resolve to the generator-owned report folder — a literal placeholder cannot become a runnable command.
+- The build reports **8 emitted entries that write HKCU** under the elevated user (`NX13-003/006/007/008/009`, `NX15-001/002/003`); the apply and rollback engines refuse an HKCU write when the elevated user is not the interactive session owner, when no owner can be determined, or when the path names another user's `HKU\<sid>` (§3.6).
 
 ### 3.4 NXCore runtime helpers (`src/nxcore/`, bundled)
 
@@ -137,7 +146,7 @@ All helpers: strict error handling, idempotent operations, meaningful exit codes
 
 ### 3.6 Apply pipeline (every modification, no exceptions)
 
-1. Identify target configuration → 2. read current state → 3. record exact original value → 4. record type → 5. record value existence → 6. record key existence → 7. persist to journal → 8. apply → 9. verify → 10. update journal. A step failure produces a clear failure message and a safe stop/skip — never a silent continue.
+1. Identify target configuration → 2. read current state → 3. record exact original value → 4. record type → 5. record value existence → 6. record key existence → 7. persist to journal → 8. apply → 9. verify → 10. update journal. A step failure produces a clear failure message and a safe stop/skip — never a silent continue. Before step 8, an HKCU write calls `Assert-NxHkcuHiveMatch`: if the elevated process user is not the owner of an interactive `explorer.exe` session, or no interactive owner can be resolved, the write is refused rather than landing in the wrong hive; an explicit `HKU\<other-sid>` path is refused too. The check runs before journaling, so a refusal leaves no stranded `InProgress` record. Consequence: HKCU writes are intentionally refused in headless/session-0 contexts (`KNOWN_ISSUES.md` 29). The NX09 report path refuses reparse-point components, and NX09 apply/rollback verify and restore only the AC/DC planes they touched.
 
 ### 3.7 Dependency and conflict resolution
 
@@ -155,8 +164,17 @@ All helpers: strict error handling, idempotent operations, meaningful exit codes
 
 - Section 15 exclusion list enforced in the build (§3.3).
 - Consent gates: security reductions, BCD edits, driver-store operations, AppX removals, service changes each require explicit per-item approval and are journal-stamped with the approval.
-- Pre-flight (NX16) ritual: journal initialization, reports and targeted registry/service/task backups, then an all-empty target declaration fails the gate **before** any restore mutation; with `-IncludeRestorePoint` it enables System Restore protection (NX16-001; `DisableSR`/`DisableConfig` removals journaled, enablement itself has no automated reverse path) and only then creates the restore point. The generated command throws when `allComplete=false`, so `errorAction: Halt` stops the playbook. Current declared capture surface: 13 registry paths, 3 services (`MapsBroker`/`SysMain`/`WSearch`), 0 scheduled tasks; 18 wizard-included function actions are opaque and journal at apply time. `captureTargets` and task-target representation are Phase C.
+- Pre-flight (NX16) ritual: journal initialization, reports and targeted registry/service/task backups, then an all-empty target declaration fails the gate **before** any restore mutation; with `-IncludeRestorePoint` it enables System Restore protection (NX16-001; `DisableSR`/`DisableConfig` removals journaled, enablement itself has no automated reverse path) and only then creates the restore point. The generated command throws when `allComplete=false`, so `errorAction: Halt` stops the playbook. Current declared capture surface: 13 registry paths, 3 services (`MapsBroker`/`SysMain`/`WSearch`), 0 scheduled tasks; 18 wizard-included function actions are opaque and journal at apply time. `captureTargets` and task-target representation remain unimplemented (`KNOWN_ISSUES.md` 26). HKCU writes are hive-guarded (§3.6).
 - Journal-first: no mutation without a preceding journal record.
+
+### 3.10 Verification, matrix and CI gates
+
+- **Full gate:** 22 bounded runs (20 category suites + `Test-NXBuild` + journal), **21 PASS + 1 known non-admin `Test-NX06` fail** (Delivery Optimization cache access denied). It is not an all-pass run; a true NX06 green needs elevation.
+- **Focused suites:** `NXBuild` 60/0, `NX09` 129/0, `NX11` 76/0, `NX04` 17/0, `NX01` 17/0, `NX02` 13/0, `NX19` 151/0.
+- **Generator:** 24 files, 0 errors, **8 warnings** (5 NX18→NX19 cross-category ordering notices + 3 missing NX02 composition functions), no files written in a dry run.
+- **Matrix export:** 20 registry files / 286 entries, 110 dependency edges, 116 rows with dependencies or dependents, 4 topological layers, 12 symmetric conflict pairs, 5 groups; 242 entries with an engine action, 199 distinct applied functions, 3 missing. `DEPENDENCY_MATRIX.md` and `CONFLICT_MATRIX.md` are generated from the registry; the NX11-009/NX05-004 hazard reads "SysMain Manual; apply NX05-004 first / keep SysMain Automatic".
+- **CI (`.github/workflows/verify.yml`):** registry validator; two-run deterministic generation; committed-playbook freshness (regenerate at the version in `playbook/playbook.conf` and byte-compare `Configuration/`, `playbook.conf`, `playbook.png`); all 28 manifest pin hashes against a fresh checkout; bounded suite. Local negative checks passed; GitHub Actions has not run.
+- **Not covered:** live AME load, hardware apply/rollback, restore-point/protection proof. See `KNOWN_ISSUES.md` 26–30.
 
 ## 4. Windows compatibility model
 
@@ -191,7 +209,7 @@ research/     Phase 1 sources + synthesized outputs
 A **runtime companion** (installed by the playbook, user-optional, explicit consent for any background component — PD-4), not an install-time action:
 
 - Workflow per directive Section 11: detect game → identify executable/launcher/children → match game profile → check hardware/eligibility → present planned modifications → obtain approval → capture state → apply temporary modifications → monitor → restore on normal or abnormal exit → record session result.
-- Its own **session journal** (same schema family, separate file) + boot-time interrupted-session recovery check.
+- Its own **session journal** (same schema family, separate file) + a **manual** interrupted-session recovery check (`Invoke-NxSessionRecovery`); automatic boot-time recovery is plan-only and not shipped in this build (PD-4).
 - Safeguards: protected-process classes (anti-cheat, security, launchers, OBS/ShadowPlay/AMD recording, audio, peripherals) are never touched; only user-allowlisted apps/services are managed; no process is terminated merely for consuming CPU/RAM; temporary changes never overwrite unrelated persistent settings.
 - CPU Sets and affinity remain separate mechanisms (NX19) with topology-derived indexes.
 

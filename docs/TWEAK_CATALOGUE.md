@@ -18,16 +18,16 @@
 | NX01-001 | Disable Windows tips & suggestions | CORE | E0 | CDM `SubscribedContent-338388Enabled` family; per-user; value-existence journaled |
 | NX01-002 | Disable welcome experience | CORE | E0 | `SubscribedContent-310093Enabled`; per-user |
 | NX01-003 | Disable consumer experience / suggested apps | CORE | E1 | ADMX `DisableWindowsConsumerFeatures` policy path; per-user profile interplay noted |
-| NX01-004 | Disable Start menu suggestions | CORE | E0 | Build-conditional values (23H2 vs 24H2+ families); capability-checked |
+| NX01-004 | Disable Start menu suggestions | CORE | E1 | Build-conditional values (23H2 vs 24H2+ families); capability-checked |
 | NX01-005 | Disable silent promotional app installs | CORE | E0 | `SilentInstalledAppsEnabled`; same key family as -001, distinct values |
 | NX01-006 | Disable lock-screen promotional content | CORE | E0 | Spotlight overlay values; XREF NX15-012 (image choice) |
 | NX01-007 | Notification defaults configuration | CORE | E1 | Per-user toast settings + documented policy paths |
 | NX01-008 | Global UWP background-app permission policy | CONDITIONAL | E0 | Per-user global toggle; per-app management lives NX11-002 |
-| NX01-009 | Windows Search indexing scope configuration | CONDITIONAL | E1 | Documented indexing scope mgmt; SSD/HDD parameters via NX06 guidance; XREF NX11-008 |
-| NX01-010 | Disable search highlights | CORE | E1 | Microsoft-documented AllowSearchHighlights/EnableDynamicContentInWSB policy covers the same feature (verified 2026-11-23); per-user |
-| NX01-011 | Delivery Optimization configuration | CONDITIONAL | E1 | Documented DO mode/bandwidth policies; E1 |
+| NX01-009 | Windows Search indexing scope configuration | CONDITIONAL | E1 | **Report-only** (`modificationType: none`, zero apply actions); inventory helper reports scope/policy state; no mutation path in v1 |
+| NX01-010 | Disable search highlights | CORE | E1 | Microsoft-documented AllowSearchHighlights/EnableDynamicContentInWSB policy covers the same feature (verified 2026-11-23); per-user; Pro/Enterprise/Education only (Home not claimed) |
+| NX01-011 | Delivery Optimization configuration | CONDITIONAL | E1 | Documented DO mode/bandwidth policies; disclosure: peer/LAN sharing off means multi-PC homes re-download from the internet - a bandwidth/policy choice, not a performance tweak |
 | NX01-012 | Automatic maintenance schedule | CONDITIONAL | E1 | Documented MaintenanceSettings; wake-time trade-off stated |
-| NX01-013 | Windows Update active hours configuration | CORE | E1 | Documented policy; owner-chosen window |
+| NX01-013 | Windows Update active hours configuration | CORE | E1 | **EXAMPLE ONLY - opt-in**: the shipped 08:00-17:00 window is a placeholder, not a recommendation; owner must set real hours; preset-excluded |
 | NX01-014 | Restart notification configuration | CONDITIONAL | E1 | Active-hours-adjacent policies |
 | NX01-015 | Optional features & components management | CORE | E1 | CIM/DISM documented; inventory + selective enable/disable |
 | NX01-016 | Default application associations | CORE | E1 | Documented XML app-association export/import |
@@ -40,7 +40,7 @@ Mechanisms owned by NX04 (HAGS, per-app GPU preference, VRR, Auto HDR, FSO per-g
 |---|---|---|---|---|
 | NX02-001 | Windows Game Mode configuration | CORE | E1 | Documented Settings toggle; registry family journaled |
 | NX02-002 | Xbox Game Bar configuration | CONDITIONAL | E1 | Microsoft-documented values (UseNexusForGameBarEnabled etc., verified 2026-11-23); Game Pass users cautioned |
-| NX02-003 | Disable Game DVR | CONDITIONAL | E1 | Microsoft-documented AllowGameDVR policy (GameDVR.admx, verified 2026-11-23); Streamer profile excludes |
+| NX02-003 | Disable Game DVR | CONDITIONAL | E0 | Two community-known per-user values stop current-user capture (E0); the `AllowGameDVR` policy leg is a Windows 10-era CSP written best-effort as legacy and **not claimed effective on Windows 11**; Streamer profile excludes |
 | NX02-004 | Disable background game recording | CONDITIONAL | E0 | Conflict: capture/streaming users — profile-guarded |
 | NX02-005 | Optimizations for windowed games | CONDITIONAL | E0 | Corrected from E1: no Microsoft documentation exists for the DirectXUserGlobalSettings encoding (verified 2026-11-23); community-established across three references; capability-checked |
 | NX02-006 | Game Mode notification suppression | CORE | E0 | Per-user |
@@ -57,12 +57,12 @@ Standard configuration vs advanced scheduling experiments are separated; topolog
 
 | ID | Tweak | Class | Ev | Notes |
 |---|---|---|---|---|
-| NX03-001 | Minimum processor state | ADVANCED | E1 | powercfg `PROCTHROTTLEMIN`; per-plan, AC/DC split; battery caution |
+| NX03-001 | Minimum processor state | ADVANCED | E1 | powercfg `PROCTHROTTLEMIN`; per-plan, AC 10 / DC 5; battery caution |
 | NX03-002 | Maximum processor state | ADVANCED | E1 | `PROCTHROTTLEMAX`; boost interplay documented |
 | NX03-003 | Processor boost mode policy | ADVANCED | E1 | `PERFBOOSTMODE`; vendor support varies |
 | NX03-004 | Energy Performance Preference | ADVANCED | E1 | `PERFEPP`; AMD/Intel behavioral differences recorded |
 | NX03-005 | Core parking policy | ADVANCED | E1 | Hidden power settings; hardware-dependent; XREF NX19 profiles |
-| NX03-006 | CPU power throttling policy | CONDITIONAL | E1 | Documented `PowerThrottling`; Intel hybrid interplay |
+| NX03-006 | CPU power throttling policy | CONDITIONAL | E0 | `PowerThrottling` policy (community-known); Intel hybrid interplay |
 | NX03-007 | MMCSS configuration | ADVANCED | E1 | Documented service + profile keys; XREF NX17-008/-010 |
 | NX03-008 | Win32PrioritySeparation | ADVANCED | E1 | Documented value; widely misused — full explanation mandatory; preset-excluded |
 | NX03-009 | Processor performance policy set | ADVANCED | E1 | Threshold/hysteresis/time-check family; per-plan |
@@ -79,12 +79,12 @@ Windows-graphics mechanisms are owned here; NVIDIA/AMD/Intel sections gate on de
 |---|---|---|---|---|
 | NX04-001 | Hardware-Accelerated GPU Scheduling | ADVANCED | E1 | Documented; driver+build+vendor conditional; restart; XREF NX02 |
 | NX04-002 | Per-application GPU preference | CONDITIONAL | E1 | Documented mechanism; app-parameterized instances (incl. games); hybrid/multi-GPU relevance |
-| NX04-003 | Variable Refresh Rate (windowed) | CONDITIONAL | E1 | Documented; VRR-capable display required |
+| NX04-003 | Variable Refresh Rate (windowed) | CONDITIONAL | E0 | Community-known DirectXUserGlobalSettings component; VRR-capable display required |
 | NX04-004 | Auto HDR | CONDITIONAL | E1 | Documented; HDR display required |
 | NX04-005 | Fullscreen Optimizations per-game override | TROUBLESHOOTING | E0 | Per-game only — **global disable forbidden**; documented-problem gate |
 | NX04-006 | MPO troubleshooting configuration | TROUBLESHOOTING | E0 | Symptom: documented MPO artifact class; reversibility verified |
 | NX04-007 | Display presentation configuration | CONDITIONAL | E0 | Presentation-mode policy; build-conditional |
-| NX04-008 | Hybrid graphics reporting & app routing | CONDITIONAL | E1 | Laptop profile; feeds NX04-002 routing |
+| NX04-008 | Hybrid graphics reporting & app routing | CONDITIONAL | E1 | Read-only adapter-topology/routing report; emitted ungated for **both** form factors; feeds NX04-002 routing |
 | NX04-009 | NVIDIA power management mode (per-profile) | CONDITIONAL | E1 | Vendor-documented driver setting; NVIDIA-only gate |
 | NX04-010 | NVIDIA Low Latency Mode (per-profile) | CONDITIONAL | E1 | Vendor-documented; per-game profile |
 | NX04-011 | NVIDIA vertical sync mode (per-profile) | CONDITIONAL | E1 | Vendor-documented |
@@ -106,15 +106,15 @@ Windows-graphics mechanisms are owned here; NVIDIA/AMD/Intel sections gate on de
 | ID | Tweak | Class | Ev | Notes |
 |---|---|---|---|---|
 | NX05-001 | Normalize pagefile to system-managed | CONDITIONAL | E1 | Repair-oriented; journal original |
-| NX05-002 | Custom pagefile configuration | ADVANCED | E1 | Requires RAM/workload analysis; never preset |
+| NX05-002 | Custom pagefile configuration | ADVANCED | E1 | **NOT RECOMMENDED** - explicit CLI opt-in only; requires RAM/workload analysis; never preset |
 | NX05-003 | Disable pagefile | TROUBLESHOOTING | E1 | **Preset-excluded**; heavy warnings; commit-failure risk documented |
-| NX05-004 | Disable memory compression | ADVANCED | E1 | `Disable-MMAgent` documented; trade-off stated; preset-excluded |
+| NX05-004 | Memory compression configuration | ADVANCED | E1 | MMAgent cmdlets documented; **keeps compression enabled** (action `enabled=true`); disabling path gated on 16 GB+ RAM; full Get-MMAgent state journaled; preset-excluded |
 | NX05-005 | Memory pressure & commit monitoring report | CORE | E1 | Read-only diagnostics |
 | NX05-006 | Standby memory diagnostic report | CORE | E1 | Diagnostics only — **no continuous standby cleaner** (directive) |
-| NX05-007 | Large System Cache | ADVANCED | E0 | Legacy-era setting; strong caution |
-| NX05-008 | Clear pagefile at shutdown | TROUBLESHOOTING | E1 | Shutdown-time cost; security-motivated; not perf |
+| NX05-007 | Large System Cache | ADVANCED | E0 | **NOT RECOMMENDED** - legacy troubleshooting only; server-side file-cache bias; XREF NX17-012 |
+| NX05-008 | Clear pagefile at shutdown | TROUBLESHOOTING | E1 | **NOT RECOMMENDED** - security-only troubleshooting; shutdown-time cost; not perf |
 | NX05-009 | Crash dump configuration | CONDITIONAL | E1 | Dump type selection; disk-space trade-off |
-| NX05-010 | Pool limit configuration | TROUBLESHOOTING | E0 | Only with documented symptom; preset-excluded |
+| NX05-010 | Pool limit configuration | TROUBLESHOOTING | E0 | **NOT RECOMMENDED** - troubleshooting only, symptom-gated; preset-excluded |
 | NX05-011 | Memory diagnostics suite | CORE | E1 | MMAgent state, RAM report; read-only |
 
 ## NX06 — Storage & Filesystem
@@ -126,12 +126,12 @@ SysMain service config is owned by NX11-009; indexing scope by NX01-009.
 | NX06-001 | Storage inventory & SSD/HDD/NVMe classification | CORE | E1 | `Get-PhysicalDisk` documented; feeds all storage-conditional logic |
 | NX06-002 | TRIM enable & verification | CORE | E1 | `fsutil behavior` documented; verify reported state |
 | NX06-003 | Optimize Drives schedule configuration | CONDITIONAL | E1 | SSD-aware (retrim) vs HDD (defrag) distinction |
-| NX06-004 | Storage Sense configuration | CONDITIONAL | E1 | Documented settings; user cadence choice |
+| NX06-004 | Storage Sense configuration | CONDITIONAL | E1 | Documented settings; disclosure: while the policy is set the user cannot turn Storage Sense off in Settings (rollback removes it); user-data categories never enabled |
 | NX06-005 | Temporary files cleanup (on-demand) | CONDITIONAL | E1 | Journaled deletions; no scheduled silent deletion |
-| NX06-006 | Windows Update cache cleanup (on-demand) | CONDITIONAL | E1 | Safe-stop conditions (active update) checked |
+| NX06-006 | Windows Update cache cleanup (on-demand) | CONDITIONAL | E1 | Idle gate; **never stops/starts/reconfigures update services** (`serviceTargets` wuauserv/UsoSvc/BITS); Download-only, age-gated, irreversible |
 | NX06-007 | Delivery Optimization cache cleanup | CONDITIONAL | E1 | XREF NX01-011 |
-| NX06-008 | NTFS last-access update policy | CONDITIONAL | E1 | `fsutil` documented; per-volume |
-| NX06-009 | NTFS 8.3 name creation policy | CONDITIONAL | E1 | Legacy-installer compatibility caution |
+| NX06-008 | NTFS last-access update policy | CONDITIONAL | E1 | **NOT RECOMMENDED** - optional/troubleshooting; `fsutil` documented; per-volume; persist until disabled |
+| NX06-009 | NTFS 8.3 name creation policy | CONDITIONAL | E1 | **OPTIONAL/LEGACY - not recommended**; legacy-installer compatibility caution; preset-excluded |
 | NX06-010 | NTFS memory usage configuration | ADVANCED | E1 | Mostly diagnostic; preset-excluded |
 | NX06-011 | Write caching policy (per-device) | CONDITIONAL | E0 | Power-loss trade-off mandatory in explanation |
 | NX06-012 | Disk device power management (storage D3 / idle boundary) | CONDITIONAL | E1 | Latency-vs-power trade-off stated; plan-level spin-down stays NX09 (W2-C naming correction) |
@@ -147,26 +147,26 @@ All adapter-level entries are **adapter-instance-parameterized** and preserve or
 |---|---|---|---|---|
 | NX07-001 | Adapter inventory & capability report | CORE | E1 | Read-only; exposes which advanced properties exist per driver |
 | NX07-002 | Adapter power management | CONDITIONAL | E0 | Per-adapter; disconnect-issue trade-off |
-| NX07-003 | Energy Efficient Ethernet | ADVANCED | E1 | Driver-exposed; per-adapter |
-| NX07-004 | Interrupt moderation | ADVANCED | E1 | Per-adapter; latency-vs-CPU trade-off |
+| NX07-003 | Energy Efficient Ethernet | ADVANCED | E1 | **Latency/throughput experiment - not an optimization**; driver-exposed; per-adapter |
+| NX07-004 | Interrupt moderation | ADVANCED | E1 | **Latency/throughput experiment - not an optimization**; per-adapter; latency-vs-CPU trade-off |
 | NX07-005 | Receive Side Scaling configuration | ADVANCED | E1 | Per-adapter; queue count vs CPU topology |
-| NX07-006 | Receive Segment Coalescing | ADVANCED | E1 | Per-adapter |
-| NX07-007 | Large Send Offload | ADVANCED | E1 | Per-adapter; community-controversial — honest note |
+| NX07-006 | Receive Segment Coalescing | ADVANCED | E1 | **Latency/throughput experiment - not an optimization**; per-adapter |
+| NX07-007 | Large Send Offload | ADVANCED | E1 | **Latency/throughput experiment - not an optimization**; per-adapter; community-controversial - honest note |
 | NX07-008 | Checksum offloads (TCP/UDP) | ADVANCED | E1 | Per-adapter |
 | NX07-009 | Flow Control | ADVANCED | E1 | Per-adapter; switch-dependent |
-| NX07-010 | Jumbo Frames | ADVANCED | E1 | End-to-end path requirement documented |
-| NX07-011 | Receive/Transmit buffer sizing | ADVANCED | E1 | Driver-dependent ranges; per-adapter |
+| NX07-010 | Jumbo Frames | ADVANCED | E1 | **Latency/throughput experiment - not an optimization**; end-to-end path requirement documented |
+| NX07-011 | Receive/Transmit buffer sizing | ADVANCED | E1 | **Latency/throughput experiment - not an optimization**; driver-dependent ranges; per-adapter |
 | NX07-012 | Wi-Fi roaming aggressiveness | CONDITIONAL | E1 | Per-adapter; environment-dependent |
 | NX07-013 | Wi-Fi preferred band | CONDITIONAL | E1 | Per-adapter; AP capability check |
 | NX07-014 | Wi-Fi channel width | ADVANCED | E1 | AP-dependent; interference trade-off |
 | NX07-015 | Wi-Fi transmit power | CONDITIONAL | E1 | Per-adapter |
-| NX07-016 | DNS configuration | CONDITIONAL | E1 | Documented cmdlets; **no game-latency claims**; privacy/motivation stated |
+| NX07-016 | DNS configuration | CONDITIONAL | E1 | **Resolver choice - not a latency/throughput optimization**; documented cmdlets; mandatory resolve-probe + rollback; **no game-latency claims**; privacy/motivation stated |
 | NX07-017 | TCP auto-tuning & ECN inspection/config | ADVANCED | E1 | `netsh` documented; current-state report included |
-| NX07-018 | MTU inspection & configuration | TROUBLESHOOTING | E1 | Path-MTU documented symptom gate |
+| NX07-018 | MTU inspection & configuration | TROUBLESHOOTING | E1 | **Troubleshooting - not an optimization**; documented path-MTU symptom gate |
 | NX07-019 | Network diagnostics report | CORE | E1 | Read-only baselines (pathping, adapter stats) |
 | NX07-020 | DNS cache management | TROUBLESHOOTING | E1 | Symptom-gated; journaled |
 | NX07-021 | Network stack reset | TROUBLESHOOTING | E1 | Last resort; full pre-state journal; user-informed |
-| NX07-022 | Per-game QoS/DSCP profile | CONDITIONAL | E0 | Opt-in, router/infrastructure-dependent (SapphireOS-Playbook `Auto DSCP & FSE` [IMPLEMENTED, r3]); honest scope — no blanket latency claims |
+| NX07-022 | Per-game QoS/DSCP profile | CONDITIONAL | E0 | Opt-in, router/infrastructure-dependent (SapphireOS-Playbook `Auto DSCP & FSE` [IMPLEMENTED, r3]); runtime-selected exe path, empty/missing/non-`.exe` refused; honest scope - no blanket latency claims |
 
 ## NX08 — Input & Peripherals
 
@@ -183,7 +183,7 @@ USB selective suspend → NX09-005; IRQ affinity / MSI mode → NX17; USB hardwa
 | NX08-005 | Game controller inspection & configuration | CONDITIONAL | E0 | Read-only inspection + Deadzone via vendor UI guidance |
 | NX08-006 | Bluetooth peripheral inspection & power policy | CONDITIONAL | E1 | XREF NX11-012 (service dependency) |
 | NX08-007 | USB controller & HID device inspection | CORE | E1 | Read-only; feeds NX09-005 decisions |
-| NX08-008 | Mouse/keyboard data-queue size configuration | CONDITIONAL | E0 | Undocumented mouclass/kbdclass queue depth (default 100, entries×24/12 bytes); community floor 16 enforced in code (click-loss-at-1 report); placebo claims recorded; Reboot; no perf claim (research: TWEAK_RESEARCH §16) |
+| NX08-008 | Mouse/keyboard data-queue size configuration | CONDITIONAL | E0 | Undocumented mouclass/kbdclass queue depth; action sets **100** (the Windows default, entries 24/12 bytes); community floor 16 enforced in code (click-loss-at-1 report); placebo claims recorded; Reboot; no perf claim (research: TWEAK_RESEARCH §16) |
 
 ## NX09 — Power Management
 
@@ -196,8 +196,8 @@ Laptops keep independent AC/DC values everywhere. Processor min/max/boost/EPP/pa
 | NX09-003 | Custom NEXTRIX plan generation | CONDITIONAL | E1 | Generated plan importable/exportable; journal-linked lifecycle |
 | NX09-004 | PCIe ASPM link policy | CONDITIONAL | E1 | Per-plan AC/DC; power-vs-latency trade-off |
 | NX09-005 | USB selective suspend policy | CONDITIONAL | E1 | Per-plan + per-device options; XREF NX08 |
-| NX09-006 | Display timeout configuration | CONDITIONAL | E1 | AC/DC independent |
-| NX09-007 | Sleep configuration | CONDITIONAL | E1 | AC/DC independent; wake-source inspection included |
+| NX09-006 | Display timeout configuration | CONDITIONAL | E1 | AC 600 s / DC 300 s; planes independent |
+| NX09-007 | Sleep configuration | CONDITIONAL | E1 | AC 1800 s / DC 900 s; planes independent; wake-source inspection included |
 | NX09-008 | Hibernate configuration | CONDITIONAL | E1 | `powercfg /h` documented; disk-space trade-off |
 | NX09-009 | Fast Startup configuration | CONDITIONAL | E1 | Dual-boot caution documented |
 | NX09-010 | Lid close behavior (laptops) | CONDITIONAL | E1 | AC/DC independent |
@@ -235,8 +235,8 @@ Monitoring/diagnostic-only category. **No universal fan-control registry tweaks,
 | NX11-005 | Scheduled task inventory report | CORE | E1 | Read-only full export |
 | NX11-006 | Selective scheduled task management | CONDITIONAL | E0 | Allow-listed candidates only; per-task journal; XREF NX13-013 |
 | NX11-007 | Resource-heavy process identification report | CORE | E1 | Read-only; evidence for user decisions |
-| NX11-008 | Windows Search service configuration | CONDITIONAL | E1 | Indexing dependency notes; XREF NX01-009 |
-| NX11-009 | SysMain service configuration | CONDITIONAL | E1 | Storage-class-aware parameters (SSD/HDD/RAM); storage owner NX06 |
+| NX11-008 | Windows Search service configuration | CONDITIONAL | E1 | Startup **Automatic**; indexing dependency notes; XREF NX01-009 |
+| NX11-009 | SysMain service configuration | CONDITIONAL | E1 | Startup **Manual** (never Disabled by default; service never stopped); storage-class-aware parameters (SSD/HDD/RAM); storage owner NX06 |
 | NX11-010 | Xbox services configuration | CONDITIONAL | E1 | Dependency-checked; Game Pass conflict rules |
 | NX11-011 | Print Spooler configuration | CONDITIONAL | E1 | Only when no printers detected (hardware-aware gate) |
 | NX11-012 | Bluetooth service configuration | CONDITIONAL | E1 | Only when no BT peripherals detected (hardware-aware gate) |
@@ -245,7 +245,7 @@ Monitoring/diagnostic-only category. **No universal fan-control registry tweaks,
 | NX11-015 | Windows Error Reporting configuration | CONDITIONAL | E0 | Reporting-only reduction; diagnostics trade-off stated |
 | NX11-016 | Maps-related services configuration | CONDITIONAL | E0 | Offline-maps usage conditional |
 | NX11-017 | DiagTrack (Connected User Experiences) configuration | CONDITIONAL | E0 | XREF NX13 telemetry policy set |
-| NX11-018 | Third-party service inventory & selective configuration | CONDITIONAL | E1 | Per-service consent; vendor dependency notes |
+| NX11-018 | Third-party service inventory & selective configuration | CONDITIONAL | E1 | Read-only inventory; runtime-selected service name (no fixed target shipped); per-service consent; vendor dependency notes |
 | NX11-019 | Service dependency inspection engine | CORE | E1 | Tooling gate for every service change |
 
 ## NX12 — Windows Debloating
@@ -287,8 +287,8 @@ Phase B-I split the old combined permission option: `NX13-005` now writes **loca
 | NX13-008 | Feedback frequency configuration | CONDITIONAL | E1 | Documented setting |
 | NX13-009 | Inking & typing personalization policy | CONDITIONAL | E1 | Documented RestrictImplicitText/InkCollection policies verified 2026-11-23 (W2-F); dictation interplay noted |
 | NX13-010 | Cloud content search preferences | CONDITIONAL | E1 | Documented; search-quality trade-off stated |
-| NX13-011 | Clipboard history configuration | CONDITIONAL | E1 | Documented; user preference |
-| NX13-012 | Cross-device experiences configuration | CONDITIONAL | E1 | Conflict-aware with NX12-004 |
+| NX13-011 | Clipboard history configuration | CONDITIONAL | E1 | **WARNING - opt-in only**: Win+V history becomes unavailable (copy/paste still works) |
+| NX13-012 | Cross-device experiences configuration | CONDITIONAL | E1 | **WARNING - opt-in only**: breaks Phone Link / continue-on-PC; conflict-aware with NX12-004 |
 | NX13-013 | Telemetry-related scheduled tasks (selective) | CONDITIONAL | E0 | XREF NX11-006; per-task journal |
 | NX13-014 | Permission audit report | CORE | E1 | Read-only; feeds Privacy-Focused profile |
 | NX13-015 | Camera access permission default | CONDITIONAL | E1 | Own wizard option (page 5); force-deny only when ticked; unchecked by default |
@@ -329,12 +329,12 @@ Cosmetic changes are never counted or described as performance modifications.
 | NX15-003 | Window shadows & menu show delay | CONDITIONAL | E0 | Per-user visual family |
 | NX15-004 | Taskbar configuration set | CONDITIONAL | E0 | Alignment/widgets/search/taskview per-item toggles; build-conditional |
 | NX15-005 | Start menu recommendations configuration | CONDITIONAL | E0 | Build-conditional; XREF NX01-004 family |
-| NX15-006 | Explorer configuration set | CONDITIONAL | E1 | Launch-to-This-PC, separate-process etc. |
+| NX15-006 | Explorer configuration set | CONDITIONAL | E1 | Launch-to-This-PC (`LaunchTo=1`), folder windows in the same process (`SeparateProcess=0`) |
 | NX15-007 | File extension visibility | CONDITIONAL | E1 | Per-user |
 | NX15-008 | Hidden files visibility | CONDITIONAL | E1 | Per-user |
 | NX15-009 | Context menu configuration | CONDITIONAL | E0 | Build-conditional classic/new toggles |
 | NX15-010 | Explorer compact view | CONDITIONAL | E1 | Per-user |
-| NX15-011 | Notification Center configuration | CONDITIONAL | E0 | Per-user |
+| NX15-011 | Notification Center configuration | CONDITIONAL | E0 | **WARNING - opt-in only**: hides Action Center/notifications; per-user |
 | NX15-012 | Lock screen configuration | CONDITIONAL | E0 | Image/spotlight choice; promo owned by NX01-006 |
 | NX15-013 | Desktop icon configuration | CONDITIONAL | E0 | Corrected from E1: value encoding undocumented (verified 2026-11-23, W2-G); per-user |
 | NX15-014 | Font smoothing configuration | CONDITIONAL | E0 | Corrected from E1: value encoding undocumented (verified 2026-11-23, W2-G); per-user |
@@ -379,7 +379,7 @@ Individually selectable only; never in presets; BCD/firmware-adjacent entries ca
 | NX17-008 | System responsiveness value | ADVANCED | E0 | MMCSS-adjacent; XREF NX03-007 |
 | NX17-009 | Network throttling index | ADVANCED | E0 | Honest scope note: applies to MMCSS-tagged traffic only |
 | NX17-010 | Multimedia scheduler configuration | ADVANCED | E0 | XREF NX03-007 owner |
-| NX17-011 | Device installation restriction policy | ADVANCED | E1 | Consent; driver-update workflow impact explained |
+| NX17-011 | Device installation restriction policy | ADVANCED | E1 | Consent; default driver delivery (`mode=Default`, `ExcludeWUDriversInQualityUpdate=0`); exclusion is an explicit opt-in; driver-update workflow impact explained |
 | NX17-012 | Memory Manager curated set | TROUBLESHOOTING | E0 | Individually approved legacy knobs; XREF NX05-007 |
 | NX17-013 | Power throttling registry override | TROUBLESHOOTING | E0 | XREF NX03-006 owner |
 | NX17-014 | Driver Verifier diagnostic configuration | TROUBLESHOOTING | E1 | Owner-directed test mode; strict guardrails; auto-clear procedure mandatory |
@@ -399,7 +399,7 @@ Temporary gaming configuration with reliable restoration. Companion runtime (see
 | NX18-007 | Session service suspension (allowlisted) | ADVANCED | E0 | Dependency-checked; auto-restore; never security/audio/AC services |
 | NX18-008 | Session graphics configuration | CONDITIONAL | E0 | Temporary per-game composition of NX04 entries |
 | NX18-009 | Session process priority configuration | CONDITIONAL | E1 | Game + selected processes only; documented APIs |
-| NX18-010 | Session journal & crash/interruption recovery | CORE | E0 | Boot-time recovery check; interrupted-session ritual |
+| NX18-010 | Session journal & crash/interruption recovery | CORE | E0 | **Manual** `Invoke-NxSessionRecovery` only; boot-time auto-recovery is plan-only (not shipped); interrupted-session ritual |
 | NX18-011 | Manual session control | CORE | E0 | Start/end CLI; status display |
 | NX18-012 | Protected-process policy guard | CORE | E0 | Anti-cheat/security/launcher/OBS/recording/audio/peripherals always protected |
 
@@ -413,7 +413,7 @@ Indexes are always **derived from detected topology** — hardcoded logical proc
 | NX19-002 | CPU Set derivation engine | CORE | E1 | Derives sets from topology + workload profile |
 | NX19-003 | Per-process CPU Set application | ADVANCED | E0 | Games + background classes; XREF NX18-004 |
 | NX19-004 | Per-process affinity application | ADVANCED | E1 | Separate mechanism from Sets (directive) |
-| NX19-005 | Per-process priority policy | CONDITIONAL | E1 | Documented APIs; narrow scope |
+| NX19-005 | Per-process priority policy | CONDITIONAL | E1 | Documented APIs; narrow scope (Idle/BelowNormal/Normal/AboveNormal); runtime-selected process name, empty/non-matching refused |
 | NX19-006 | Scheduling profile: Competitive | CONDITIONAL | E0 | Parameter set for -002/-003/-004/-005 |
 | NX19-007 | Scheduling profile: Balanced gaming | CONDITIONAL | E0 | Preserves background responsiveness |
 | NX19-008 | Scheduling profile: Streaming | CONDITIONAL | E0 | Reserves encode/capture capacity; OBS-aware |
@@ -468,5 +468,7 @@ Phase 1 research-confirmed additions (each with source evidence in `research/sou
 
 ## Catalogue statistics (v0.1)
 
-286 registry entries across 20 categories (NX08-008 added 2026-11-23; NX13-015…018 added 2026-12-08 by the Phase B-I permission split; NX18 category included) · risk mix: CORE ≈ 26%, CONDITIONAL ≈ 45%, ADVANCED ≈ 22%, EXPERIMENTAL ≈ 3%, TROUBLESHOOTING ≈ 5% · evidence: E1 ≈ 60%, E0 ≈ 40%, E2+ = 0 (none claimed; E2+ only via owner-supplied results).
-Implementation status per entry lives in `registry/*.json` (source of truth). Wave 1 (2026-11-23) implemented NX01/NX02/NX04/NX09/NX16 at the levels recorded there; evidence corrections applied to the rows above (NX01-010, NX02-002/-003/-007 → E1; NX02-005 → E0).
+286 registry entries across 20 categories (NX08-008 added 2026-11-23; NX13-015…018 added 2026-12-08 by the Phase B-I permission split; NX18 category included) · risk mix: CORE ≈ 27%, CONDITIONAL ≈ 53%, ADVANCED ≈ 14%, EXPERIMENTAL ≈ 1%, TROUBLESHOOTING ≈ 4% · evidence: E1 ≈ 70%, E0 ≈ 30%, E2+ = 0 (none claimed; E2+ only via owner-supplied results).
+Implementation status per entry lives in `registry/*.json` (source of truth). Wave 1 (2026-11-23) implemented NX01/NX02/NX04/NX09/NX16 at the levels recorded there; later corrections applied to the rows above: NX01-010 is Pro/Enterprise/Education only; NX02-002/-007 are E1; NX01-004 is E1 (Phase C); NX02-003/-005, NX03-006 and NX04-003 are E0.
+
+Engine-action inventory from the regenerated matrix: **242 entries** apply an engine function, representing **199 distinct functions**; **3 functions are missing** (`Invoke-NxPerGameDriverGraphics`, `Invoke-NxGameLaunchConfiguration`, `Invoke-NxGameBackgroundHandling`). The same export produces 110 dependency edges, 116 rows, 4 topological layers, 12 symmetric conflict pairs and 5 groups (see `DEPENDENCY_MATRIX.md` / `CONFLICT_MATRIX.md`). No catalogue value differs from the registry.

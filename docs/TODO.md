@@ -2,6 +2,13 @@
 
 **Living tracking document.** Statuses are updated by the coordinator only, after each workstream's evidence is verified. Wave completion gates: full-registry validator run, syntax check of all modules, independent review of the wave, integration commit, version release with short notes (ADR-007).
 
+## Current state (2026-12-08, v0.11.0-beta working tree)
+
+- Registry **286 entries / 20 files**; playbook **0.11.0**, 5 pages / 14 checkboxes, 24 generated files + `playbook.png`; **28/28 manifest pins, 0 mismatches**.
+- Bounded gate: **22 runs** (20 category suites + `Test-NXBuild` + journal) → **21 PASS + 1 known non-admin `Test-NX06`** (Delivery Optimization cache access; run elevated for a true green).
+- Generator: 0 errors / **8 warnings** (5 NX18→NX19 ordering + 3 missing NX02 functions). Matrix export: 110 edges, 116 rows, 4 layers, 12 pairs, 5 groups, 242 engine-action entries / 199 distinct / 3 missing.
+- CI `.github/workflows/verify.yml` covers validator, determinism, committed-playbook freshness and 28 pins; local negatives passed, GitHub Actions has not run. No live AME/hardware/restore-point proof.
+
 ## Standing rules (every workstream, every agent)
 
 1. **File ownership is absolute.** A workstream owns exactly its listed files. Shared files (schema, validator, core `src/nxcore/*` modules, `TWEAK_CATALOGUE.md`, `CHANGELOG.md`, `KNOWN_ISSUES.md`, `README.md`, `DECISIONS.md`) are coordinator-only. Findings that need shared-file changes are reported, never self-applied.
@@ -62,19 +69,19 @@ Gate 3 result (2026-11-23): **PASSED** — 17/17 self-test suites, **1,216 asser
 | 4.1 | NX18 session engine — **DONE** | `src/nxsession/` + `registry/NX18.json`. Session lifecycle: detect → profile match → approval → journal-armed temporary changes → monitor → verified-step restore on any exit path. Protected-process guard (anti-cheat/security/launcher/OBS/recording/audio/peripherals) non-negotiable. Crash recovery via `Invoke-NxSessionRecovery`; no background service (PD-4). 11 Implemented / 1 Defined (007 plan-only). |
 | 4.2 | NX18 self-tests — **DONE** | 77 assertions in 5.3s (state machine, guard table, cooldown, recovery reverse-order + tamper refusal, WhatIf). |
 
-Gate 4 result (2026-11-23): **PASSED** — 18/18 suites, **1,293 assertions, 0 failures**; validator 0/0 (282 tweaks / 20 files); parser clean; playbook v0.6.0 (25 files, 0 errors); 11 NX18 entries promoted to SyntaxValidated. Released as **v0.6.0**. Phase 6 (Wave 5) launching.
+Gate 4 result (2026-11-23): **PASSED at the time** (the suite count and registry total recorded then are superseded by the current 22-run / 286-entry gate above); parser clean; playbook v0.6.0 (25 files, 0 errors); 11 NX18 entries promoted to SyntaxValidated. Released as **v0.6.0**. Phase 6 (Wave 5) launching.
 
 ## PHASE 6 — Documentation & handover (Wave 5, COMPLETE 2026-11-23)
 
 | # | Task | Notes |
 |---|---|---|
 | 5.1 | MANUAL_TESTING_GUIDE.md - **DONE** | 286 per-tweak sheets (0 missing/duplicate IDs), 33 code blocks parsed, evidence templates + performance appendix |
-| 5.2 | Matrix tooling + docs — **DONE** | `tools/Export-NxMatrices.ps1` → `DEPENDENCY_MATRIX.md` (109 edges, 4 topo layers, cycle PASS) + `CONFLICT_MATRIX.md` (12 symmetric pairs, 5 groups, 9 XREF overlaps, 5 curated hazards); deterministic 5.1/7 parity |
+| 5.2 | Matrix tooling + docs - **DONE** | `tools/Export-NxMatrices.ps1` → `DEPENDENCY_MATRIX.md` (110 edges, 4 topo layers, 116 rows, cycle PASS) + `CONFLICT_MATRIX.md` (12 symmetric pairs, 5 groups, curated hazards); regenerated 2026-12-08; 242 engine-action entries / 199 distinct / 3 missing |
 | 5.3 | HARDWARE_COMPATIBILITY.md + WINDOWS_COMPATIBILITY.md — **DONE** | generated from registry + engine sources (168 hardware rows, 95 Windows rows); resolver gates for excludedHardware/builds.excluded/edition/arch added and live-verified |
-| 5.4 | Catalogue status sync - **DONE** | counts synced to registry truth (282 entries; 242 SyntaxValidated / 40 Defined); NX07 reversible fields + validator nested check |
+| 5.4 | Catalogue status sync - **DONE** | counts synced to registry truth at the time (later 286 entries; 246 SyntaxValidated / 40 Defined); NX07 reversible fields + validator nested check |
 | 5.5 | Owner handover report - **DONE** | `OWNER_HANDOVER.md` (implemented / not implemented / unresolved research / risks / testing instructions / future priorities) |
 
-Gate 5 result (2026-11-23): **PASSED** — 18/18 suites, **1,293 assertions, 0 failures**; validator 0/0 (282 tweaks / 20 files); package staged (56 files, 28/28 manifest hashes matched, 55 SHA256SUMS); docs complete including the 282-sheet testing guide and the owner handover. Released as **v0.7.0-rc**. **Phases 0–6 complete — owner hardware validation is the remaining, owner-only step.**
+Gate 5 result (2026-11-23): **PASSED at the time** (the suite count and registry total recorded then are superseded by the current 22-run / 286-entry gate above); package staged (28/28 manifest hashes matched); docs complete including the testing guide and the owner handover. Released as **v0.7.0-rc**. **Phases 0-6 complete - owner hardware validation is the remaining, owner-only step.**
 
 ## Release cadence
 

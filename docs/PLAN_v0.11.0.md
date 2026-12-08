@@ -1,9 +1,27 @@
 # NEXTRIX v0.10.2 / v0.11.0 - Detailed Fix & Improvement Plan
 
-**Status:** proposed, not started — **partially superseded 2026-12-08 (Phase B-I + B-II):** the workstream-A safety fixes are implemented (P0-1 permission split and P0-2 laptop map/values in Phase B-I; P0-3 activation and the P0-4 pre-flight gate in the v0.10.3-beta working tree). The shipped A3 implementation activates by default with a verified High Performance fallback and only-if-ours rollback, rather than the optional `-Activate` switch sketched below. The gaming-page workstream is unstarted. Baseline counts in this plan (4 pages / 10 checkboxes / 282 entries) are superseded by the shipped **5 pages / 14 checkboxes / 286 entries**.
+**Status:** proposed, not started — **partially superseded 2026-12-08 (Phase B-I + B-II + C):** the workstream-A safety fixes are implemented (P0-1 permission split and P0-2 laptop map/values in Phase B-I; P0-3 activation and the P0-4 pre-flight gate in Phase B-II; the A4 P1 values and claim corrections in Phase C). **Phase C is implemented in the working tree and targets v0.11.0-beta.** The shipped A3 implementation activates by default with a verified High Performance fallback and only-if-ours rollback, rather than the optional `-Activate` switch sketched below. The gaming-page workstream (B), the no-op labelling (C1) and the structural debloat (C4) remain unstarted. Baseline counts in this plan (4 pages / 10 checkboxes / 282 entries) are superseded by the shipped **5 pages / 14 checkboxes / 286 entries**.
 **Source:** [AUDIT_REPORT_2026-12-06.md](AUDIT_REPORT_2026-12-06.md)  
 **Scope:** safety fixes, value corrections, wizard surface improvements, validation and release.  
 **Recommended release split:** v0.10.2 = safety hotfix (P0 + P1 values, no new page); v0.11.0 = Gaming & Performance page + catalogue hygiene.
+
+---
+
+## Phase status (2026-12-08)
+
+| Workstream | State |
+|---|---|
+| A1 permission split, A2 laptop map, A3 activation, A5 generator guards | Implemented (Phase B-I / B-II, committed or in the working tree) |
+| A4 P1 value corrections (NX03-001, NX05-004, NX08-008, NX11-009, NX11-008, NX15-006, NX09-006, NX09-007, NX17-011, plus NX13-005) | **Implemented in the Phase C working tree, targeting v0.11.0-beta** |
+| Claim corrections (NX02-003 E0, NX01-009 report-only) and catalogue relabels (C2/C3) | **Implemented in Phase C** |
+| Emission model, `serviceTargets` validation, HKCU hive guard, NX01/NX02/NX04 suites | **Implemented in Phase C** |
+| Security hardening (HKCU fail-closed/headless/`HKU` refusal, NX09 reparse refusal + touched planes, NX06 locale/BITS) | **Implemented in Phase C** |
+| Matrix regeneration (110 edges / 116 rows / 4 layers / 12 pairs / 5 groups; 242/199/3 engine actions) and CI gate (freshness + 28 pins) | **Implemented in Phase C** |
+| B gaming page | Not started |
+| C1 no-op labelling | Not started |
+| C4 structural debloat / NX12 / NX19 implementation / composition functions | Not started |
+
+Validation for Phase C: validator 286/0/0; generator 24 files / 0 errors / **8 warnings**; full gate **22 bounded runs, 21 PASS + 1 known non-admin `Test-NX06`**; focused NXBuild 60/0, NX09 129/0, NX11 76/0, NX04 17/0, NX01 17/0, NX02 13/0, NX19 151/0. GitHub Actions, an AME load and hardware apply/rollback were **not** run. The unchecked boxes in §9 remain the release gate and are not evidence of completion.
 
 ---
 
@@ -338,7 +356,7 @@ For NX03-002, NX03-003, NX03-008, NX03-009, NX08-002, NX05-009, NX06-002, NX06-0
 - Add startup-app selection to the wizard.
 - Implement NX19 scheduling (currently plan-only).
 - Implement vendor GPU profiles (NX04-009...023) or drop them.
-- Fix the four missing functions (NX01-009, NX02-009/010/011).
+- Fix the three missing NX02 composition functions (NX02-009/010/011); NX01-009 is now intentionally report-only (`modificationType: none`).
 
 Each gets its own plan because it adds destructive/apply surface and needs its own tests.
 

@@ -105,7 +105,7 @@ build/package/NEXTRIX-v0.6.0/
 
 Measured counts (package dry-run, 2026-12-08): 58 files staged (56 before `SHA256SUMS.txt`), 57 `SHA256SUMS` entries, 28 engine modules, 28 engine hashes matched the manifest, 0 mismatches, 0 unpinned, 0 missing. Historical, for comparison only: the v0.6.0 measurement on 2026-11-23 recorded 56 files / 55 sums / 27 matched / 1 unpinned file (`src/nxsession/NX18.ps1`), since resolved.
 
-**v0.10.3-beta release sequence (2026-12-08, working tree).** Build with `-Version 0.10.3`: AME and both tools require a plain numeric version, so `beta` is the release label, not the tool argument. Expected: 24 generated files + `playbook.png`, generator 0 errors / 9 known warnings, 28/28 manifest pins, 286 registry entries and 5 pages / 14 checkboxes. This build has **not** been loaded in AME Wizard or applied to hardware.
+**v0.11.0-beta release sequence (2026-12-08, working tree).** Build with `-Version 0.11.0`: AME and both tools require a plain numeric version, so `beta` is the release label, not the tool argument. Expected: 24 generated files + `playbook.png` at `0.11.0`, generator 0 errors / **8 known warnings** (5 ordering + 3 missing NX02 functions), **28/28 manifest pins, 0 mismatches**, 286 registry entries, 5 pages / 14 checkboxes and a **22-run bounded gate** (21 PASS + the known non-admin `Test-NX06` fail; run elevated for a true green). The CI workflow's committed-playbook freshness check must pass at the committed version. This build has **not** been loaded in AME Wizard or applied to hardware, and GitHub Actions has not run.
 
 ---
 

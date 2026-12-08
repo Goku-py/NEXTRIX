@@ -13,10 +13,10 @@
 | Dependency edges | 110 |
 | Entries that others depend on | 48 |
 | Rows in section 3 (has dependencies and/or dependents) | 116 |
-| Entries with an engine function action | 243 |
-| Distinct applied engine functions | 200 |
+| Entries with an engine function action | 242 |
+| Distinct applied engine functions | 199 |
 | Applied functions resolved to a src module | 196 |
-| Applied functions not found in src at export time | 4 |
+| Applied functions not found in src at export time | 3 |
 | Topological layers | 4 |
 | Dependency cycles | 0 (hard check below) |
 
@@ -200,7 +200,6 @@ These names are referenced by registry `apply.actions` but no `function <name>` 
 | Invoke-NxGameBackgroundHandling | NX02-011 |
 | Invoke-NxGameLaunchConfiguration | NX02-010 |
 | Invoke-NxPerGameDriverGraphics | NX02-009 |
-| Set-NxSearchIndexingScope | NX01-009 |
 
 ## 4. Topological order
 
