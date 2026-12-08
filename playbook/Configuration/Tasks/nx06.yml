@@ -1,17 +1,30 @@
 # SPDX-License-Identifier: MIT
 # NEXTRIX category task file. GENERATED FILE, do not edit by hand.
-# Source: registry/NX06.json (Storage & Filesystem). Playbook version 0.10.3.
-# Every action is option-gated (option name = checkbox or form factor):
-# unselected choices and the other form factor never run. Advanced/troubleshooting
-# entries are CLI-only and absent.
+# Source: registry/NX06.json (Storage & Filesystem). Playbook version 0.11.0.
+# Executable actions are option-gated (option name = checkbox or form factor):
+# unselected choices and the other form factor never run.
+# CLI-only entries are documented below as comments; the playbook never runs them.
 ---
 title: 'NEXTRIX NX06 - Storage & Filesystem'
 description: >
-  Generated from registry/NX06.json: 13 selectable tweak option(s)
+  Generated from registry/NX06.json: 13 selectable tweak(s); 1
+  playbook-visible, 12 CLI-only (documented, never executed)
   (option names are checkboxes or the Desktop/Laptop form factor). Function
   actions run the journaled NxCore engine; registry actions run the journaled
   Invoke-NxRegistryTweak pipeline (capture -> journal -> apply -> verify), never a raw engine write.
 actions:
+
+  # 'NX06-001 Storage inventory & SSD/HDD/NVMe classification'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxStorageInventory
+
+  # 'NX06-002 TRIM enable & verification'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Set-NxTrimEnabled -Mode 'Enable' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'Selection'
+
+  # 'NX06-003 Optimize Drives schedule configuration'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Set-NxOptimizeDrivesSchedule -Cadence 'Weekly' -EnableTask -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'SelectionPlusConfirmation'
 
   # 'NX06-004 Storage Sense policy configuration'
   - !powerShell:
@@ -24,3 +37,39 @@ actions:
     errorAction: Notify
     option: 'q-storage'
     weight: 2
+
+  # 'NX06-005 Temporary files cleanup (on-demand)'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Clear-NxTemporaryFiles -Consent -MinimumAgeDays 7 -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'ExplicitConsent'
+
+  # 'NX06-006 Windows Update cache cleanup (on-demand)'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Clear-NxWindowsUpdateCache -Consent -MinimumAgeDays 0 -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'ExplicitConsent'
+
+  # 'NX06-007 Delivery Optimization cache cleanup (on-demand)'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Clear-NxDeliveryOptimizationCache -Consent -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'ExplicitConsent'
+
+  # 'NX06-008 NTFS last-access update policy'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Set-NxNtfsLastAccessPolicy -Mode 'Disable' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'SelectionPlusConfirmation'
+
+  # 'NX06-009 NTFS 8.3 short-name creation policy'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Set-NxNtfs8dot3Policy -Mode 'Disable' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'SelectionPlusConfirmation'
+
+  # 'NX06-010 NTFS memory usage configuration'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Set-NxNtfsMemoryUsage -Mode 'Report' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'ExplicitConsent'
+
+  # 'NX06-011 Write caching policy (per-device)'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Set-NxWriteCachePolicy -Mode 'Report' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'ExplicitConsent'
+
+  # 'NX06-012 Disk device power management (storage D3 in Modern Standby)'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Set-NxStorageD3Policy -Mode 'AllowD3' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'SelectionPlusConfirmation'
+
+  # 'NX06-013 Drive health (SMART) report'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxDriveHealthReport

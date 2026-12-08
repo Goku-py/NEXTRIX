@@ -1,14 +1,71 @@
 # SPDX-License-Identifier: MIT
 # NEXTRIX category task file. GENERATED FILE, do not edit by hand.
-# Source: registry/NX17.json (Advanced Windows Configuration). Playbook version 0.10.3.
-# No wizard-visible actions in the approved surface; this task is not referenced by main.yml.
+# Source: registry/NX17.json (Advanced Windows Configuration). Playbook version 0.11.0.
+# No playbook-visible actions; this task is not referenced by main.yml.
+# CLI-only entries are documented below as comments; the playbook never runs them.
 ---
 title: 'NEXTRIX NX17 - Advanced Windows Configuration'
 description: >
-  Generated from registry/NX17.json: 14 selectable tweak option(s)
-  No wizard-visible actions in the approved fourteen-checkbox surface (CLI-only).
+  Generated from registry/NX17.json: 14 selectable tweak(s); 0
+  playbook-visible, 14 CLI-only (documented, never executed)
   (option names are checkboxes or the Desktop/Laptop form factor). Function
   actions run the journaled NxCore engine; registry actions run the journaled
   Invoke-NxRegistryTweak pipeline (capture -> journal -> apply -> verify), never a raw engine write.
 actions:
-  - !status: {status: 'No wizard-visible actions in the approved surface; not referenced by main.yml.'}
+  - !status: {status: 'No playbook-visible actions; not referenced by main.yml.'}
+
+  # 'NX17-001 Timer resolution behavior'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-Nx17TimerResolutionReport
+
+  # 'NX17-002 Dynamic Tick policy (BCD)'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-Nx17DynamicTickPolicy
+
+  # 'NX17-003 HPET policy (BCD)'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-Nx17HpetPolicy
+
+  # 'NX17-004 Platform clock source inspection'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-Nx17PlatformClockReport
+
+  # 'NX17-005 Curated BCD configuration set'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-Nx17CuratedBcdConfiguration
+
+  # 'NX17-006 MSI mode per-device inspection & selective enable'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-Nx17MsiModeInventory
+
+  # 'NX17-007 Interrupt affinity policy per-device'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-Nx17InterruptAffinityInventory
+
+  # 'NX17-008 System responsiveness value'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-Nx17SystemResponsivenessState
+
+  # 'NX17-009 Network throttling index'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-Nx17NetworkThrottlingState
+
+  # 'NX17-010 Multimedia scheduler configuration'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-Nx17MultimediaSchedulerState
+
+  # 'NX17-011 Device installation restriction policy'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Set-Nx17DeviceInstallationPolicy -Mode 'Default' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'ExplicitConsent'
+
+  # 'NX17-012 Memory Manager curated set'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-Nx17MemoryManagerState
+
+  # 'NX17-013 Power throttling registry override'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-Nx17PowerThrottlingState
+
+  # 'NX17-014 Driver Verifier diagnostic configuration'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-Nx17DriverVerifierState

@@ -1,17 +1,43 @@
 # SPDX-License-Identifier: MIT
 # NEXTRIX category task file. GENERATED FILE, do not edit by hand.
-# Source: registry/NX04.json (GPU & Graphics). Playbook version 0.10.3.
-# Every action is option-gated (option name = checkbox or form factor):
-# unselected choices and the other form factor never run. Advanced/troubleshooting
-# entries are CLI-only and absent.
+# Source: registry/NX04.json (GPU & Graphics). Playbook version 0.11.0.
+# Executable actions are option-gated (option name = checkbox or form factor):
+# unselected choices and the other form factor never run.
+# Read-only diagnostics in this file run for every profile (no option gate).
+# CLI-only entries are documented below as comments; the playbook never runs them.
 ---
 title: 'NEXTRIX NX04 - GPU & Graphics'
 description: >
-  Generated from registry/NX04.json: 23 selectable tweak option(s)
+  Generated from registry/NX04.json: 23 selectable tweak(s); 1
+  playbook-visible, 22 CLI-only (documented, never executed)
   (option names are checkboxes or the Desktop/Laptop form factor). Function
   actions run the journaled NxCore engine; registry actions run the journaled
   Invoke-NxRegistryTweak pipeline (capture -> journal -> apply -> verify), never a raw engine write.
 actions:
+
+  # 'NX04-001 Hardware-Accelerated GPU Scheduling'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Invoke-NxRegistryTweak -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\GraphicsDrivers' -Name 'HwSchMode' -Kind 'DWord' -Data '2' -TweakId 'NX04-001' -TweakVersion '1' -Approval 'ExplicitConsent' -Profiles 'P1','P2','P3','P4','P5','P6','P7','P9' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
+
+  # 'NX04-003 Variable Refresh Rate (windowed)'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Set-NxDirectXGlobalSetting -Component 'VRROptimizeEnable' -Value 1 -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'Selection'
+
+  # 'NX04-004 Auto HDR'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxAutoHdrReport
+
+  # 'NX04-005 Fullscreen Optimizations per-game override'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   invocation requires an operator-supplied parameter value (not emitted)
+
+  # 'NX04-006 MPO troubleshooting configuration'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Invoke-NxRegistryTweak -Path 'HKLM:\SOFTWARE\Microsoft\Windows\Dwm' -Name 'OverlayTestMode' -Kind 'DWord' -Data '5' -TweakId 'NX04-006' -TweakVersion '1' -Approval 'SelectionPlusConfirmation' -Profiles 'P1','P2','P3','P4','P5','P6','P7','P9' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
+
+  # 'NX04-007 Display presentation configuration'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxGamePresentationPolicyReport
 
   # 'NX04-008 Hybrid graphics reporting & app routing'
   - !powerShell:
@@ -22,5 +48,68 @@ actions:
     wait: true
     runas: currentUserElevated
     errorAction: Notify
-    option: 'ff-laptop'
     weight: 2
+
+  # 'NX04-002 Per-application GPU preference'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   invocation requires an operator-supplied parameter value (not emitted)
+
+  # 'NX04-009 NVIDIA power management mode (per-profile)'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxVendorGraphicsGuide -Vendor 'NVIDIA' -SettingKey 'powerManagementMode' -PerGame
+
+  # 'NX04-010 NVIDIA Low Latency Mode (per-profile)'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxVendorGraphicsGuide -Vendor 'NVIDIA' -SettingKey 'lowLatencyMode' -PerGame
+
+  # 'NX04-011 NVIDIA vertical sync mode (per-profile)'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxVendorGraphicsGuide -Vendor 'NVIDIA' -SettingKey 'verticalSyncMode' -PerGame
+
+  # 'NX04-012 NVIDIA Maximum Frame Rate (per-profile)'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxVendorGraphicsGuide -Vendor 'NVIDIA' -SettingKey 'maxFrameRate' -PerGame
+
+  # 'NX04-013 NVIDIA Threaded Optimization (per-profile)'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxVendorGraphicsGuide -Vendor 'NVIDIA' -SettingKey 'threadedOptimization' -PerGame
+
+  # 'NX04-014 NVIDIA texture filtering quality (per-profile)'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxVendorGraphicsGuide -Vendor 'NVIDIA' -SettingKey 'textureFilteringQuality' -PerGame
+
+  # 'NX04-015 NVIDIA shader cache policy'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxVendorGraphicsGuide -Vendor 'NVIDIA' -SettingKey 'shaderCachePolicy'
+
+  # 'NX04-016 NVIDIA per-game profile framework'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxVendorGraphicsGuide -Vendor 'NVIDIA' -SettingKey 'perGameProfileFramework' -PerGame
+
+  # 'NX04-017 AMD Radeon Anti-Lag (per-profile)'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxVendorGraphicsGuide -Vendor 'AMD' -SettingKey 'antiLag' -PerGame
+
+  # 'NX04-018 AMD Radeon Chill (per-profile)'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxVendorGraphicsGuide -Vendor 'AMD' -SettingKey 'radeonChill' -PerGame
+
+  # 'NX04-019 AMD Enhanced Sync (per-profile)'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxVendorGraphicsGuide -Vendor 'AMD' -SettingKey 'enhancedSync' -PerGame
+
+  # 'NX04-020 AMD Wait for Vertical Refresh (per-profile)'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxVendorGraphicsGuide -Vendor 'AMD' -SettingKey 'waitForVerticalRefresh' -PerGame
+
+  # 'NX04-021 AMD Surface Format Optimization'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxVendorGraphicsGuide -Vendor 'AMD' -SettingKey 'surfaceFormatOptimization'
+
+  # 'NX04-022 AMD per-game profile framework + shader cache'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxVendorGraphicsGuide -Vendor 'AMD' -SettingKey 'perGameProfileFramework' -PerGame
+
+  # 'NX04-023 Intel graphics / Arc settings framework'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxVendorGraphicsGuide -Vendor 'Intel' -SettingKey 'intelGraphicsFramework' -PerGame

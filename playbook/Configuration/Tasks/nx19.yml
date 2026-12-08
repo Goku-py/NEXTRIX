@@ -1,14 +1,59 @@
 # SPDX-License-Identifier: MIT
 # NEXTRIX category task file. GENERATED FILE, do not edit by hand.
-# Source: registry/NX19.json (CPU Topology & Scheduling). Playbook version 0.10.3.
-# No wizard-visible actions in the approved surface; this task is not referenced by main.yml.
+# Source: registry/NX19.json (CPU Topology & Scheduling). Playbook version 0.11.0.
+# No playbook-visible actions; this task is not referenced by main.yml.
+# CLI-only entries are documented below as comments; the playbook never runs them.
 ---
 title: 'NEXTRIX NX19 - CPU Topology & Scheduling'
 description: >
-  Generated from registry/NX19.json: 11 selectable tweak option(s)
-  No wizard-visible actions in the approved fourteen-checkbox surface (CLI-only).
+  Generated from registry/NX19.json: 11 selectable tweak(s); 0
+  playbook-visible, 11 CLI-only (documented, never executed)
   (option names are checkboxes or the Desktop/Laptop form factor). Function
   actions run the journaled NxCore engine; registry actions run the journaled
   Invoke-NxRegistryTweak pipeline (capture -> journal -> apply -> verify), never a raw engine write.
 actions:
-  - !status: {status: 'No wizard-visible actions in the approved surface; not referenced by main.yml.'}
+  - !status: {status: 'No playbook-visible actions; not referenced by main.yml.'}
+
+  # 'NX19-001 CPU topology detection & report engine'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxTopologyReport
+
+  # 'NX19-002 CPU Set derivation engine'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: New-NxCpuSetPlan -Profile 'Balanced'
+
+  # 'NX19-003 Per-process CPU Set application'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   invocation requires an operator-supplied parameter value (not emitted)
+
+  # 'NX19-004 Per-process affinity application'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   invocation requires an operator-supplied parameter value (not emitted)
+
+  # 'NX19-005 Per-process priority policy'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Set-NxProcessPriority -ProcessName '<operator-supplied>' -PriorityClass 'AboveNormal' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approval 'SelectionPlusConfirmation'
+
+  # 'NX19-006 Scheduling profile: Competitive'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: New-NxSchedulingPlan -Profile 'Competitive'
+
+  # 'NX19-007 Scheduling profile: Balanced gaming'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: New-NxSchedulingPlan -Profile 'Balanced'
+
+  # 'NX19-008 Scheduling profile: Streaming'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: New-NxSchedulingPlan -Profile 'Streaming'
+
+  # 'NX19-009 Scheduling profile: Productivity'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: New-NxSchedulingPlan -Profile 'Productivity'
+
+  # 'NX19-010 Scheduling profile: Custom builder'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: New-NxCustomSchedulingPlan -Rules '<operator-supplied>'
+
+  # 'NX19-011 AMD X3D / CCD-aware placement guidance'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxX3dPlacementGuidance

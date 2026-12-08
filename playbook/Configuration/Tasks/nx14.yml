@@ -1,14 +1,75 @@
 # SPDX-License-Identifier: MIT
 # NEXTRIX category task file. GENERATED FILE, do not edit by hand.
-# Source: registry/NX14.json (Security Configuration). Playbook version 0.10.3.
-# No wizard-visible actions in the approved surface; this task is not referenced by main.yml.
+# Source: registry/NX14.json (Security Configuration). Playbook version 0.11.0.
+# No playbook-visible actions; this task is not referenced by main.yml.
+# CLI-only entries are documented below as comments; the playbook never runs them.
 ---
 title: 'NEXTRIX NX14 - Security Configuration'
 description: >
-  Generated from registry/NX14.json: 15 selectable tweak option(s)
-  No wizard-visible actions in the approved fourteen-checkbox surface (CLI-only).
+  Generated from registry/NX14.json: 15 selectable tweak(s); 0
+  playbook-visible, 15 CLI-only (documented, never executed)
   (option names are checkboxes or the Desktop/Laptop form factor). Function
   actions run the journaled NxCore engine; registry actions run the journaled
   Invoke-NxRegistryTweak pipeline (capture -> journal -> apply -> verify), never a raw engine write.
 actions:
-  - !status: {status: 'No wizard-visible actions in the approved surface; not referenced by main.yml.'}
+  - !status: {status: 'No playbook-visible actions; not referenced by main.yml.'}
+
+  # 'NX14-001 Defender status & health report'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-Nx14DefenderStatusReport
+
+  # 'NX14-002 Firewall status & profile report'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-Nx14FirewallStatusReport
+
+  # 'NX14-003 UAC level configuration'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Set-Nx14UacLevel -Level 'Default' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'SelectionPlusConfirmation'
+
+  # 'NX14-004 SmartScreen configuration'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Set-Nx14SmartScreen -Level 'Warn' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'SelectionPlusConfirmation'
+
+  # 'NX14-005 Secure Boot status report'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-Nx14SecureBootStatus
+
+  # 'NX14-006 TPM status report'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-Nx14TpmStatus
+
+  # 'NX14-007 VBS / HVCI status report'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-Nx14DeviceGuardStatus
+
+  # 'NX14-008 Memory Integrity consent-gated configuration'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Set-Nx14MemoryIntegrity -Mode 'Enable' -DriverCompatibilityReviewed -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'ExplicitConsent'
+
+  # 'NX14-009 Credential Guard status report'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-Nx14CredentialGuardStatus
+
+  # 'NX14-010 Controlled Folder Access configuration'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Set-Nx14ControlledFolderAccess -Mode 'Enabled' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'SelectionPlusConfirmation'
+
+  # 'NX14-011 Exploit Protection report & selective policy'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-Nx14ExploitProtectionReport
+
+  # 'NX14-012 BitLocker status report'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-Nx14BitLockerStatus
+
+  # 'NX14-013 Windows Sandbox provisioning'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Set-Nx14WindowsSandbox -State 'Enabled' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'SelectionPlusConfirmation'
+
+  # 'NX14-014 Hyper-V / virtualization platform configuration'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-Nx14VirtualizationPlatformStatus
+
+  # 'NX14-015 Windows Security health aggregate report'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-Nx14SecurityHealthReport

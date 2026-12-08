@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: MIT
 # NEXTRIX category task file. GENERATED FILE, do not edit by hand.
-# Source: registry/NX13.json (Privacy & Telemetry). Playbook version 0.10.3.
-# Every action is option-gated (option name = checkbox or form factor):
-# unselected choices and the other form factor never run. Advanced/troubleshooting
-# entries are CLI-only and absent.
+# Source: registry/NX13.json (Privacy & Telemetry). Playbook version 0.11.0.
+# Executable actions are option-gated (option name = checkbox or form factor):
+# unselected choices and the other form factor never run.
+# CLI-only entries are documented below as comments; the playbook never runs them.
 ---
 title: 'NEXTRIX NX13 - Privacy & Telemetry'
 description: >
-  Generated from registry/NX13.json: 18 selectable tweak option(s)
+  Generated from registry/NX13.json: 18 selectable tweak(s); 13
+  playbook-visible, 5 CLI-only (documented, never executed)
   (option names are checkboxes or the Desktop/Laptop form factor). Function
   actions run the journaled NxCore engine; registry actions run the journaled
   Invoke-NxRegistryTweak pipeline (capture -> journal -> apply -> verify), never a raw engine write.
@@ -266,3 +267,26 @@ actions:
     errorAction: Notify
     option: 'q-telemetry'
     weight: 2
+
+  # 'NX13-010 Cloud content search preferences'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Invoke-NxRegistryTweak -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Search' -Name 'AllowCloudSearch' -Kind 'DWord' -Data '0' -TweakId 'NX13-010' -TweakVersion '1' -Approval 'Selection' -Profiles 'P1','P2','P3','P4','P5','P6','P7','P8','P9' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
+  #   CLI: Invoke-NxRegistryTweak -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Search' -Name 'ConnectedSearchUseWeb' -Kind 'DWord' -Data '0' -TweakId 'NX13-010' -TweakVersion '1' -Approval 'Selection' -Profiles 'P1','P2','P3','P4','P5','P6','P7','P8','P9' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
+
+  # 'NX13-011 Clipboard history configuration'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Invoke-NxRegistryTweak -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' -Name 'AllowClipboardHistory' -Kind 'DWord' -Data '0' -TweakId 'NX13-011' -TweakVersion '2' -Approval 'Selection' -Profiles 'P1','P2','P3','P4','P5','P6','P7','P8','P9' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
+  #   CLI: Invoke-NxRegistryTweak -Path 'HKCU:\Software\Microsoft\Clipboard' -Name 'EnableClipboardHistory' -Kind 'DWord' -Data '0' -TweakId 'NX13-011' -TweakVersion '2' -Approval 'Selection' -Profiles 'P1','P2','P3','P4','P5','P6','P7','P8','P9' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
+
+  # 'NX13-012 Cross-device experiences configuration'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Invoke-NxRegistryTweak -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' -Name 'EnableMmx' -Kind 'DWord' -Data '0' -TweakId 'NX13-012' -TweakVersion '2' -Approval 'SelectionPlusConfirmation' -Profiles 'P1','P2','P3','P4','P5','P6','P7','P8','P9' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
+  #   CLI: Invoke-NxRegistryTweak -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' -Name 'AllowCrossDeviceClipboard' -Kind 'DWord' -Data '0' -TweakId 'NX13-012' -TweakVersion '2' -Approval 'SelectionPlusConfirmation' -Profiles 'P1','P2','P3','P4','P5','P6','P7','P8','P9' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
+
+  # 'NX13-013 Telemetry-related scheduled tasks (selective)'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Set-NxTelemetryTasks -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'SelectionPlusConfirmation'
+
+  # 'NX13-014 Permission audit report'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxPrivacyAuditReport

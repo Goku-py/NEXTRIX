@@ -1,14 +1,67 @@
 # SPDX-License-Identifier: MIT
 # NEXTRIX category task file. GENERATED FILE, do not edit by hand.
-# Source: registry/NX03.json (CPU & Processor Configuration). Playbook version 0.10.3.
-# No wizard-visible actions in the approved surface; this task is not referenced by main.yml.
+# Source: registry/NX03.json (CPU & Processor Configuration). Playbook version 0.11.0.
+# No playbook-visible actions; this task is not referenced by main.yml.
+# CLI-only entries are documented below as comments; the playbook never runs them.
 ---
 title: 'NEXTRIX NX03 - CPU & Processor Configuration'
 description: >
-  Generated from registry/NX03.json: 13 selectable tweak option(s)
-  No wizard-visible actions in the approved fourteen-checkbox surface (CLI-only).
+  Generated from registry/NX03.json: 13 selectable tweak(s); 0
+  playbook-visible, 13 CLI-only (documented, never executed)
   (option names are checkboxes or the Desktop/Laptop form factor). Function
   actions run the journaled NxCore engine; registry actions run the journaled
   Invoke-NxRegistryTweak pipeline (capture -> journal -> apply -> verify), never a raw engine write.
 actions:
-  - !status: {status: 'No wizard-visible actions in the approved surface; not referenced by main.yml.'}
+  - !status: {status: 'No playbook-visible actions; not referenced by main.yml.'}
+
+  # 'NX03-001 Minimum processor state'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Set-NxProcessorMinState -AcPercent 10 -DcPercent 5 -SchemeGuid 'SCHEME_CURRENT' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'ExplicitConsent'
+
+  # 'NX03-002 Maximum processor state'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Set-NxProcessorMaxState -AcPercent 100 -DcPercent 100 -SchemeGuid 'SCHEME_CURRENT' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'ExplicitConsent'
+
+  # 'NX03-003 Processor boost mode policy'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Set-NxProcessorBoostMode -AcMode 1 -DcMode 1 -SchemeGuid 'SCHEME_CURRENT' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'ExplicitConsent'
+
+  # 'NX03-004 Energy Performance Preference'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Set-NxProcessorEnergyPreference -AcEpp 0 -DcEpp 100 -SchemeGuid 'SCHEME_CURRENT' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'ExplicitConsent'
+
+  # 'NX03-005 Core parking policy'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Set-NxCoreParkingPolicy -AcMinCores 100 -SchemeGuid 'SCHEME_CURRENT' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'ExplicitConsent'
+
+  # 'NX03-006 CPU power throttling policy'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Set-NxPowerThrottlingPolicy -Mode 'Disabled' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'Selection'
+
+  # 'NX03-007 MMCSS configuration'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Set-NxMmcssConfiguration -SystemResponsiveness 10 -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'ExplicitConsent'
+
+  # 'NX03-008 Win32PrioritySeparation'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Set-NxWin32PrioritySeparation -Value 2 -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'ExplicitConsent'
+
+  # 'NX03-009 Processor performance policy set'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Set-NxProcessorPerformancePolicy -AcIncreasePolicy 0 -DcIncreasePolicy 0 -AcDecreasePolicy 0 -DcDecreasePolicy 0 -SchemeGuid 'SCHEME_CURRENT' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'ExplicitConsent'
+
+  # 'NX03-010 SMT / Hyper-Threading configuration'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxSmtTopologyReport
+
+  # 'NX03-011 AMD CPPC preferred cores'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxAmdPreferredCoreReport
+
+  # 'NX03-012 Intel hybrid P/E power policy'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxIntelHybridPolicyReport
+
+  # 'NX03-013 CPU inventory & frequency report'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxCpuInventoryReport

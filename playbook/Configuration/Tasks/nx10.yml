@@ -1,17 +1,42 @@
 # SPDX-License-Identifier: MIT
 # NEXTRIX category task file. GENERATED FILE, do not edit by hand.
-# Source: registry/NX10.json (Thermal Management). Playbook version 0.10.3.
-# Every action is option-gated (option name = checkbox or form factor):
-# unselected choices and the other form factor never run. Advanced/troubleshooting
-# entries are CLI-only and absent.
+# Source: registry/NX10.json (Thermal Management). Playbook version 0.11.0.
+# Executable actions are option-gated (option name = checkbox or form factor):
+# unselected choices and the other form factor never run.
+# CLI-only entries are documented below as comments; the playbook never runs them.
 ---
 title: 'NEXTRIX NX10 - Thermal Management'
 description: >
-  Generated from registry/NX10.json: 8 selectable tweak option(s)
+  Generated from registry/NX10.json: 8 selectable tweak(s); 1
+  playbook-visible, 7 CLI-only (documented, never executed)
   (option names are checkboxes or the Desktop/Laptop form factor). Function
   actions run the journaled NxCore engine; registry actions run the journaled
   Invoke-NxRegistryTweak pipeline (capture -> journal -> apply -> verify), never a raw engine write.
 actions:
+
+  # 'NX10-001 CPU temperature & throttling detection report'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxCpuThermalReport
+
+  # 'NX10-002 GPU temperature & throttling report'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxGpuThermalReport -TimeoutMs 10000
+
+  # 'NX10-003 CPU power-limit monitoring'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxCpuPowerLimitReport
+
+  # 'NX10-004 GPU power-limit monitoring'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxGpuPowerLimitReport -TimeoutMs 10000
+
+  # 'NX10-005 Fan speed monitoring (where exposed)'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxFanSpeedReport -TimeoutMs 10000
+
+  # 'NX10-006 OEM fan/cooling profile detection'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxOemCoolingProfile
 
   # 'NX10-007 AC/DC thermal behavior report'
   - !powerShell:
@@ -24,3 +49,7 @@ actions:
     errorAction: Notify
     option: 'ff-laptop'
     weight: 2
+
+  # 'NX10-008 Thermal session logging for owner testing'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Invoke-NxThermalSessionLog -OutputPath (Join-Path $env:ProgramData 'NEXTRIX\Reports') -DurationSeconds 300 -SampleIntervalSeconds 10 -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approval 'Selection'

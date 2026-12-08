@@ -1,17 +1,22 @@
 # SPDX-License-Identifier: MIT
 # NEXTRIX category task file. GENERATED FILE, do not edit by hand.
-# Source: registry/NX09.json (Power Management). Playbook version 0.10.3.
-# Every action is option-gated (option name = checkbox or form factor):
-# unselected choices and the other form factor never run. Advanced/troubleshooting
-# entries are CLI-only and absent.
+# Source: registry/NX09.json (Power Management). Playbook version 0.11.0.
+# Executable actions are option-gated (option name = checkbox or form factor):
+# unselected choices and the other form factor never run.
+# CLI-only entries are documented below as comments; the playbook never runs them.
 ---
 title: 'NEXTRIX NX09 - Power Management'
 description: >
-  Generated from registry/NX09.json: 15 selectable tweak option(s)
+  Generated from registry/NX09.json: 15 selectable tweak(s); 5
+  playbook-visible, 10 CLI-only (documented, never executed)
   (option names are checkboxes or the Desktop/Laptop form factor). Function
   actions run the journaled NxCore engine; registry actions run the journaled
   Invoke-NxRegistryTweak pipeline (capture -> journal -> apply -> verify), never a raw engine write.
 actions:
+
+  # 'NX09-001 Active power plan selection'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Set-NxActivePowerPlan -TargetPlan 'HighPerformance' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'Selection'
 
   # 'NX09-002 Ultimate Performance provisioning'
   - !powerShell:
@@ -25,6 +30,14 @@ actions:
     option: 'ff-desktop'
     weight: 2
 
+  # 'NX09-003 Custom NEXTRIX plan generation'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: New-NxCustomPowerPlan -TemplatePlan 'SCHEME_CURRENT' -PlanName 'NEXTRIX Custom Plan' -DestinationGuid '6e657472-6978-4e58-5452-49584353544d' -Overrides '@{subgroupGuid=501a4d13-42af-4429-9fd1-a8218c268e20; settingGuid=ee12f906-d277-404b-b6da-e5fa1a576df5; acIndex=0; dcIndex=0}' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'Selection'
+
+  # 'NX09-004 PCIe ASPM link policy'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Set-NxPcieAspm -AcValue 0 -DcValue 2 -SchemeGuid 'SCHEME_CURRENT' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
+
   # 'NX09-005 USB selective suspend policy'
   - !powerShell:
     command: |
@@ -36,6 +49,22 @@ actions:
     errorAction: Notify
     option: 'ff-laptop'
     weight: 2
+
+  # 'NX09-006 Display timeout configuration'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Set-NxDisplayTimeout -AcSeconds 600 -DcSeconds 300 -SchemeGuid 'SCHEME_CURRENT' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
+
+  # 'NX09-007 Sleep configuration'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Set-NxSleepTimeout -AcSeconds 1800 -DcSeconds 900 -SchemeGuid 'SCHEME_CURRENT' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
+
+  # 'NX09-008 Hibernate configuration'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Set-NxHibernate -Enabled:$false -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'Selection'
+
+  # 'NX09-009 Fast Startup configuration'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Set-NxFastStartup -Enabled:$false -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'Selection'
 
   # 'NX09-010 Lid close behavior (laptops)'
   - !powerShell:
@@ -61,11 +90,24 @@ actions:
     option: 'ff-laptop'
     weight: 2
 
+  # 'NX09-012 OEM performance mode detection'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxOemPerformanceMode
+
+  # 'NX09-013 Power plan export/import/restore tooling'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Export-NxPowerPlan -SchemeGuid 'SCHEME_CURRENT' -OutputPath (Join-Path $env:ProgramData 'NEXTRIX\Reports') -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approval 'Selection'
+  #   invocation requires an operator-supplied parameter value (not emitted)
+
+  # 'NX09-014 Energy report (powercfg /energy)'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Invoke-NxEnergyReport -OutputFolder (Join-Path $env:ProgramData 'NEXTRIX\Reports') -DurationSeconds 60 -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal')
+
   # 'NX09-015 Battery report (powercfg /batteryreport)'
   - !powerShell:
     command: |
       foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Invoke-NxBatteryReport -OutputFolder '<user-chosen folder>' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal')
+      Invoke-NxBatteryReport -OutputFolder (Join-Path $env:ProgramData 'NEXTRIX\Reports') -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal')
     exeDir: true
     wait: true
     runas: currentUserElevated

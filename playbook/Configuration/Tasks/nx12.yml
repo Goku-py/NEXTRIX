@@ -1,14 +1,71 @@
 # SPDX-License-Identifier: MIT
 # NEXTRIX category task file. GENERATED FILE, do not edit by hand.
-# Source: registry/NX12.json (Windows Debloating). Playbook version 0.10.3.
-# No wizard-visible actions in the approved surface; this task is not referenced by main.yml.
+# Source: registry/NX12.json (Windows Debloating). Playbook version 0.11.0.
+# No playbook-visible actions; this task is not referenced by main.yml.
+# CLI-only entries are documented below as comments; the playbook never runs them.
 ---
 title: 'NEXTRIX NX12 - Windows Debloating'
 description: >
-  Generated from registry/NX12.json: 14 selectable tweak option(s)
-  No wizard-visible actions in the approved fourteen-checkbox surface (CLI-only).
+  Generated from registry/NX12.json: 14 selectable tweak(s); 0
+  playbook-visible, 14 CLI-only (documented, never executed)
   (option names are checkboxes or the Desktop/Laptop form factor). Function
   actions run the journaled NxCore engine; registry actions run the journaled
   Invoke-NxRegistryTweak pipeline (capture -> journal -> apply -> verify), never a raw engine write.
 actions:
-  - !status: {status: 'No wizard-visible actions in the approved surface; not referenced by main.yml.'}
+  - !status: {status: 'No playbook-visible actions; not referenced by main.yml.'}
+
+  # 'NX12-002 Protected-dependency guard'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxProtectedDependencyReport
+
+  # 'NX12-008 Removal scope control (per-user / all-users)'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxRemovalScopeReport
+
+  # 'NX12-010 Removal history & reversibility ledger'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxRemovalLedger -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal')
+
+  # 'NX12-011 Reinstallation helper (Store-based)'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Restore-NxRemovedApp -Mode 'Report' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'SelectionPlusConfirmation'
+
+  # 'NX12-014 AppX dependency graph verification engine'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxAppxDependencyGraph
+
+  # 'NX12-001 Consumer app inventory & selective removal'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-Nx12RemovalPlan -Family 'Consumer'
+
+  # 'NX12-003 OEM/promotional third-party app removal'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-Nx12RemovalPlan -Family 'Oem'
+
+  # 'NX12-004 Phone Link removal (optional)'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-Nx12RemovalPlan -Family 'PhoneLink'
+
+  # 'NX12-005 Xbox app removal (optional)'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-Nx12RemovalPlan -Family 'Xbox'
+
+  # 'NX12-006 Copilot / AI feature configuration'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-Nx12RemovalPlan -Family 'Copilot'
+
+  # 'NX12-007 Communication apps optional removal'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-Nx12RemovalPlan -Family 'Communications'
+
+  # 'NX12-009 Provisioned package removal control'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-Nx12RemovalPlan -Family 'Provisioned'
+
+  # 'NX12-012 Windows capabilities selective removal'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxOptionalCapabilityInventory
+
+  # 'NX12-013 New-user app provisioning policy'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-Nx12RemovalPlan -Family 'ProvisioningPolicy'

@@ -1,7 +1,7 @@
 {
     "manifestVersion":  1,
     "generatedBy":  "tools/Invoke-NxBuild.ps1",
-    "nextrixVersion":  "0.10.3",
+    "nextrixVersion":  "0.11.0",
     "playbookUniqueId":  "8550805b-2928-46a0-8daf-2e1732b55421",
     "destination":  "Executables/NxCore/",
     "instruction":  "Packaging: tools/New-NxPackage.ps1 stages every file listed below (flat, filename preserved) into Executables/NxCore/ and writes Executables/NxCoreBootstrap.ps1 at the Executables root. The generated tasks keep the FLAT loader contract: each !powerShell action dot-sources every Nx*.ps1 in Executables/ (exeDir: true), so the bootstrap is the only file the loader sees; it loads the NxCore/ tree in dependency order, including src/nxsession/NX18.ps1 (the session subsystem, outside src/nxcore). The generator does NOT copy binaries (ADR-006: hash-pinned artifacts, zero floating downloads at install time).",
@@ -20,14 +20,14 @@
                   },
                   {
                       "source":  "src/nxcore/NxApply.ps1",
-                      "sha256":  "5d83bd90720c08e84232eb12333fec4b791242a1e6d9bdc6a6e9ed267481490e",
-                      "bytes":  16888,
+                      "sha256":  "becf6367fe34a06cb7b8e3424aa854e4ec508d263bda5c2568722d12769b74c0",
+                      "bytes":  23860,
                       "stageTo":  "Executables/NxCore/"
                   },
                   {
                       "source":  "src/nxcore/functions/NX19.ps1",
-                      "sha256":  "8c4ec3500d291e5b72eec6b9cac8525f12fefd9f342cadb3ca7ec27b140cf86c",
-                      "bytes":  149194,
+                      "sha256":  "996d8e715c1799cc0020358b65cf25710ac9e87a81bef9d116c27125903d2897",
+                      "bytes":  149854,
                       "stageTo":  "Executables/NxCore/"
                   },
                   {
@@ -50,8 +50,8 @@
                   },
                   {
                       "source":  "src/nxcore/NxRollback.ps1",
-                      "sha256":  "ae5361e445e99acff8dc5d03196123eda07afe3c6386b167d56ddb939bf0575d",
-                      "bytes":  9103,
+                      "sha256":  "9e4806be52eabbc77bcc0090df36bbf0c25a40b2dd7197a8b3e3a23f14528eb7",
+                      "bytes":  9150,
                       "stageTo":  "Executables/NxCore/"
                   },
                   {
@@ -62,14 +62,14 @@
                   },
                   {
                       "source":  "src/nxsession/NX18.ps1",
-                      "sha256":  "0a41e8a861b5289b15e4cb32e07af80e5a44919461a66ba5b0219f2aba0002b1",
-                      "bytes":  107217,
+                      "sha256":  "f33a6e426b05742e0971634eec9f3d175939afaab7e4779a910b2c8aebdd2905",
+                      "bytes":  107254,
                       "stageTo":  "Executables/NxCore/"
                   },
                   {
                       "source":  "src/nxcore/NxJournal.ps1",
-                      "sha256":  "3d476c6dbef20e738048c888e022c26d474340c207b75b45b8bae55d2718ab51",
-                      "bytes":  10918,
+                      "sha256":  "197c0241343c6bcacc42a3d4523353892f1844118e96fec712df34ab1fcc6027",
+                      "bytes":  11919,
                       "stageTo":  "Executables/NxCore/"
                   },
                   {
@@ -98,8 +98,8 @@
                   },
                   {
                       "source":  "src/nxcore/functions/NX06.ps1",
-                      "sha256":  "aae41a22b922e4683a7bc98ed75435cfacee342f4a711559493ad9ae291614a4",
-                      "bytes":  135453,
+                      "sha256":  "e5f471382528c275daa575b058fe35ce34cbcad98943c021edd5fb7c9f02b041",
+                      "bytes":  135133,
                       "stageTo":  "Executables/NxCore/"
                   },
                   {
@@ -110,14 +110,14 @@
                   },
                   {
                       "source":  "src/nxcore/functions/NX04.ps1",
-                      "sha256":  "d3a87b8db020e71056afa662d26e43c04360fb81ddb3653ff1a3c1788094659d",
-                      "bytes":  58882,
+                      "sha256":  "4022a116d26f5e57f76c5aa4936c5aeb1c1a91538abf4a20a01717bc7f3b7d87",
+                      "bytes":  59025,
                       "stageTo":  "Executables/NxCore/"
                   },
                   {
                       "source":  "src/nxcore/functions/NX01.ps1",
-                      "sha256":  "7d9229436dcee8f725004f51fc5378fda4773e919fe6637dfdcd3e3901e03b29",
-                      "bytes":  26284,
+                      "sha256":  "9a5163b7aca81171ed93221b32a033c90252542dff034bf0258797d47f685ece",
+                      "bytes":  28249,
                       "stageTo":  "Executables/NxCore/"
                   },
                   {
@@ -152,8 +152,8 @@
                   },
                   {
                       "source":  "src/nxcore/functions/NX11.ps1",
-                      "sha256":  "5b5cc982743ab2c2cbe30b00d52917b3891eb653ce348b5d51fee5bdd1840cf6",
-                      "bytes":  126102,
+                      "sha256":  "c5e5208fff34c0769d7771dc420630bca2606419c164b2a7175552256b090113",
+                      "bytes":  126305,
                       "stageTo":  "Executables/NxCore/"
                   },
                   {
@@ -164,8 +164,8 @@
                   },
                   {
                       "source":  "src/nxcore/functions/NX09.ps1",
-                      "sha256":  "015d83f50904b815a36e5aa8bf48be737c55c8db5bba6d1e2ecbb7d3a78e8a48",
-                      "bytes":  119385,
+                      "sha256":  "d92c4c98a18360421fa530c5641bbef822ad6a6cf0c042e0181f9f9d5105fd2f",
+                      "bytes":  121899,
                       "stageTo":  "Executables/NxCore/"
                   },
                   {
@@ -178,48 +178,48 @@
     "registryInputs":  [
                            {
                                "source":  "registry/NX01.json",
-                               "sha256":  "7f4ecc0956f23016fb01570e9449976fb72594a9dcc0dc94c0aa9b15113e2183",
-                               "bytes":  63494
+                               "sha256":  "6eca2d9f9191316db4b6489e095a5c20cc33e5b83cb23bd4dbbc77466f229c49",
+                               "bytes":  65396
                            },
                            {
                                "source":  "registry/NX02.json",
-                               "sha256":  "1e7cd895feb8b3e2f66eddbfd95a2b4c0fdd7f8b93732f6fe428c569d382fa4f",
-                               "bytes":  42958
+                               "sha256":  "1872af79ce014a7aa23795ccf083a9005d4c286ad72b856e6168d1a113f3b8e4",
+                               "bytes":  43483
                            },
                            {
                                "source":  "registry/NX03.json",
-                               "sha256":  "f99ecfad004687a241e77af3c3714031b6f82a5fa48f2c107b175cdc5a30bcc6",
-                               "bytes":  62492
+                               "sha256":  "e23deecf489885d82311b1f0c7757427a8e777bbab98f856649568520efedb7f",
+                               "bytes":  62650
                            },
                            {
                                "source":  "registry/NX04.json",
-                               "sha256":  "3d0e844cd52d4d3bba056bfa73c4890c5d9576f125cd44a64d494c601cb828a4",
-                               "bytes":  82267
+                               "sha256":  "766b3fa266539df76ad3b142c52aa93d690ce85c2e05c631e72ab7fe7c43466e",
+                               "bytes":  82614
                            },
                            {
                                "source":  "registry/NX05.json",
-                               "sha256":  "4ea3f72ca4bb0e5816fef54429c69109daac51bd58ab7a3634b5d26a28589ec2",
-                               "bytes":  46013
+                               "sha256":  "3dce87b2eb53f9f698aebe86394ad00d864d352b435ce5ea5067ca6ad5a8b5ea",
+                               "bytes":  47467
                            },
                            {
                                "source":  "registry/NX06.json",
-                               "sha256":  "97e88ddf66b3f60c9299edcc84a925712dd5ee2877182b4e42714d40845eb5a6",
-                               "bytes":  50779
+                               "sha256":  "abdfc34f2cd4a2a738a5bd556e3256e92096f408a5f1d4f30e93b686e7a47f09",
+                               "bytes":  51495
                            },
                            {
                                "source":  "registry/NX07.json",
-                               "sha256":  "2db7d6f277e40e77f780af2f23293303396f00668ceb70d5f23257cfe1bd0633",
-                               "bytes":  84781
+                               "sha256":  "4d7eb6126c5ffc63429eef3600bd4f64074567fa7667ea58673b6822368f2f69",
+                               "bytes":  85479
                            },
                            {
                                "source":  "registry/NX08.json",
-                               "sha256":  "d28f94e3b86923a7c2a84ac7ee1a6cfcd46bf58747729504c4301f4f4e28381d",
-                               "bytes":  41139
+                               "sha256":  "6c93687cf8558684b92e9287b389a9071f8fde2405a757e9533ff92c8c0d87a9",
+                               "bytes":  41227
                            },
                            {
                                "source":  "registry/NX09.json",
-                               "sha256":  "0d762b7bebf0247ed7089cbe36b0473d5d787d23fab9dd372fddc755a9923579",
-                               "bytes":  53424
+                               "sha256":  "feeb1bf945a3a9d06d278213d983b24567b673bf83fcf9e9901de285b331aaac",
+                               "bytes":  54117
                            },
                            {
                                "source":  "registry/NX10.json",
@@ -228,8 +228,8 @@
                            },
                            {
                                "source":  "registry/NX11.json",
-                               "sha256":  "16c3a5f5217c0aafd5df4410edee21bc185786953800c1dc164f706bf2275721",
-                               "bytes":  62175
+                               "sha256":  "bb96d73d5fe7450cfae701372fcadf89d8cd99730292a7045a34afbf52eb1085",
+                               "bytes":  63009
                            },
                            {
                                "source":  "registry/NX12.json",
@@ -238,8 +238,8 @@
                            },
                            {
                                "source":  "registry/NX13.json",
-                               "sha256":  "064c199e6e576fd7a17f45778b769d2e4768e0a0b9850e6da8fff9e82f6a4bff",
-                               "bytes":  80681
+                               "sha256":  "c6eb21ef24133873e161c3e0ed0f3b73db50362b186542310ef647c560cf1ec1",
+                               "bytes":  80974
                            },
                            {
                                "source":  "registry/NX14.json",
@@ -248,8 +248,8 @@
                            },
                            {
                                "source":  "registry/NX15.json",
-                               "sha256":  "f262070a0c3c1c8d780c027a895194a91e63036d974389dc97b9d30ae67bc351",
-                               "bytes":  54482
+                               "sha256":  "dac9dca35f7135ec0a13753ff23c0193142d5611f01d6b26998b64ea8c828a36",
+                               "bytes":  54786
                            },
                            {
                                "source":  "registry/NX16.json",
@@ -258,18 +258,18 @@
                            },
                            {
                                "source":  "registry/NX17.json",
-                               "sha256":  "65bd9cc90fbbfc9ec20ee60782d4886393d84867654f49c41d2e250042770ac9",
-                               "bytes":  61461
+                               "sha256":  "248080147fece24d3f3431d3180bde17d4bb72933432c81d5a168fc6189cbb5d",
+                               "bytes":  62039
                            },
                            {
                                "source":  "registry/NX18.json",
-                               "sha256":  "7ac0f216b5cf29f3a4e864da1bed514997aef3419f43be73d242c5a91c896aa4",
-                               "bytes":  47231
+                               "sha256":  "50313bc52f912d9f6a5d72633bacc8c6d75d705eba9730ed58fdf9cfbf52d771",
+                               "bytes":  47612
                            },
                            {
                                "source":  "registry/NX19.json",
-                               "sha256":  "5213064653f70da2aa0ee5290135c87810d5b55cec0672988c114d11a709c4ea",
-                               "bytes":  39939
+                               "sha256":  "ab7d35097ab5fdf6dd851a2381f900a0a785cdbb37d671ec3b968a6374ab30a2",
+                               "bytes":  40204
                            },
                            {
                                "source":  "registry/NX20.json",
@@ -361,7 +361,6 @@
                                                      "approval",
                                                      "approved",
                                                      "consent",
-                                                     "consenttotemporaryservicestop",
                                                      "journalroot",
                                                      "minimumagedays",
                                                      "profiles",
@@ -2618,15 +2617,6 @@
                                                      "startuptype",
                                                      "stopservice",
                                                      "tweakversion"
-                                                 ]
-                              },
-                              {
-                                  "function":  "Set-NxSearchIndexingScope",
-                                  "status":  "absent",
-                                  "source":  null,
-                                  "journalRootRequired":  false,
-                                  "parameters":  [
-
                                                  ]
                               },
                               {

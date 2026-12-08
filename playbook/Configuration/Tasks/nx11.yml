@@ -1,23 +1,64 @@
 # SPDX-License-Identifier: MIT
 # NEXTRIX category task file. GENERATED FILE, do not edit by hand.
-# Source: registry/NX11.json (Background Activity & Services). Playbook version 0.10.3.
-# Every action is option-gated (option name = checkbox or form factor):
-# unselected choices and the other form factor never run. Advanced/troubleshooting
-# entries are CLI-only and absent.
+# Source: registry/NX11.json (Background Activity & Services). Playbook version 0.11.0.
+# Executable actions are option-gated (option name = checkbox or form factor):
+# unselected choices and the other form factor never run.
+# CLI-only entries are documented below as comments; the playbook never runs them.
 ---
 title: 'NEXTRIX NX11 - Background Activity & Services'
 description: >
-  Generated from registry/NX11.json: 19 selectable tweak option(s)
+  Generated from registry/NX11.json: 19 selectable tweak(s); 3
+  playbook-visible, 16 CLI-only (documented, never executed)
   (option names are checkboxes or the Desktop/Laptop form factor). Function
   actions run the journaled NxCore engine; registry actions run the journaled
   Invoke-NxRegistryTweak pipeline (capture -> journal -> apply -> verify), never a raw engine write.
 actions:
 
+  # 'NX11-001 Startup app inventory & selective management'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxStartupInventory -IncludeWmi
+
+  # 'NX11-002 Per-app background permissions (UWP)'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxAppPermissionInventory -MaxPackages 200
+
+  # 'NX11-003 Edge background mode disable'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Set-NxEdgeBackgroundMode -Mode 'Disable' -Scope 'User' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'SelectionPlusConfirmation'
+
+  # 'NX11-004 Edge startup boost disable'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Set-NxEdgeStartupBoost -Mode 'Disable' -Scope 'User' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'SelectionPlusConfirmation'
+
+  # 'NX11-005 Scheduled task inventory report'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxScheduledTaskInventory
+
+  # 'NX11-006 Selective scheduled task management'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxScheduledTaskCandidates
+
+  # 'NX11-007 Resource-heavy process identification report'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxResourceHeavyProcessReport -Top 15 -SampleSeconds 0
+
+  # 'NX11-011 Print Spooler configuration'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxPrintSpoolerReport
+
+  # 'NX11-015 Windows Error Reporting configuration'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Set-NxWerReportingConfig -Mode 'Disable' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'SelectionPlusConfirmation'
+
+  # 'NX11-019 Service dependency inspection engine'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxServiceDependencyReport
+
   # 'NX11-008 Windows Search service configuration'
   - !powerShell:
     command: |
       foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Set-NxSearchServiceConfig -StartupType 'Manual' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'SelectionPlusConfirmation'
+      Set-NxSearchServiceConfig -StartupType 'Automatic' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'SelectionPlusConfirmation'
     exeDir: true
     wait: true
     runas: currentUserElevated
@@ -29,13 +70,29 @@ actions:
   - !powerShell:
     command: |
       foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Set-NxSysMainConfig -StartupType 'Disabled' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'SelectionPlusConfirmation'
+      Set-NxSysMainConfig -StartupType 'Manual' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'SelectionPlusConfirmation'
     exeDir: true
     wait: true
     runas: currentUserElevated
     errorAction: Notify
     option: 'q-services'
     weight: 2
+
+  # 'NX11-010 Xbox services configuration'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Set-NxXboxServicesConfig -StartupType 'Manual' -Services 'XboxGipSvc','XboxNetApiSvc' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'SelectionPlusConfirmation'
+
+  # 'NX11-012 Bluetooth service configuration'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Set-NxBluetoothServiceConfig -StartupType 'Disabled' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'SelectionPlusConfirmation'
+
+  # 'NX11-013 Fax service configuration'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Set-NxFaxServiceConfig -StartupType 'Disabled' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'SelectionPlusConfirmation'
+
+  # 'NX11-014 Remote Registry configuration'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Set-NxRemoteRegistryConfig -StartupType 'Disabled' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'SelectionPlusConfirmation'
 
   # 'NX11-016 Maps-related services configuration'
   - !powerShell:
@@ -48,3 +105,11 @@ actions:
     errorAction: Notify
     option: 'q-services'
     weight: 2
+
+  # 'NX11-017 DiagTrack (Connected User Experiences) configuration'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Set-NxDiagTrackConfig -StartupType 'Disabled' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'SelectionPlusConfirmation'
+
+  # 'NX11-018 Third-party service inventory & selective configuration'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxThirdPartyServiceInventory -MaxItems 400

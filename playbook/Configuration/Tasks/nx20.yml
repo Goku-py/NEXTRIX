@@ -1,14 +1,59 @@
 # SPDX-License-Identifier: MIT
 # NEXTRIX category task file. GENERATED FILE, do not edit by hand.
-# Source: registry/NX20.json (Hardware & Driver Management). Playbook version 0.10.3.
-# No wizard-visible actions in the approved surface; this task is not referenced by main.yml.
+# Source: registry/NX20.json (Hardware & Driver Management). Playbook version 0.11.0.
+# No playbook-visible actions; this task is not referenced by main.yml.
+# CLI-only entries are documented below as comments; the playbook never runs them.
 ---
 title: 'NEXTRIX NX20 - Hardware & Driver Management'
 description: >
-  Generated from registry/NX20.json: 11 selectable tweak option(s)
-  No wizard-visible actions in the approved fourteen-checkbox surface (CLI-only).
+  Generated from registry/NX20.json: 11 selectable tweak(s); 0
+  playbook-visible, 11 CLI-only (documented, never executed)
   (option names are checkboxes or the Desktop/Laptop form factor). Function
   actions run the journaled NxCore engine; registry actions run the journaled
   Invoke-NxRegistryTweak pipeline (capture -> journal -> apply -> verify), never a raw engine write.
 actions:
-  - !status: {status: 'No wizard-visible actions in the approved surface; not referenced by main.yml.'}
+  - !status: {status: 'No playbook-visible actions; not referenced by main.yml.'}
+
+  # 'NX20-001 Hardware inventory master report'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-Nx20HardwareInventoryReport
+
+  # 'NX20-002 GPU vendor & driver capability report'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-Nx20GpuCapabilityReport
+
+  # 'NX20-003 NVIDIA driver management (inventory, guidance, profile inspection)'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-Nx20VendorDriverReport -Vendor 'NVIDIA'
+
+  # 'NX20-004 AMD driver management (equivalent)'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-Nx20VendorDriverReport -Vendor 'AMD'
+
+  # 'NX20-005 Intel driver management (equivalent)'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-Nx20VendorDriverReport -Vendor 'Intel'
+
+  # 'NX20-006 Network driver inspection & version report'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-Nx20NetworkDriverReport
+
+  # 'NX20-007 USB hardware inventory report'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-Nx20UsbInventoryReport
+
+  # 'NX20-008 Installed driver history report'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-Nx20DriverHistoryReport
+
+  # 'NX20-009 Hardware compatibility report generator'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-Nx20CompatibilityReport
+
+  # 'NX20-010 Device configuration inspection'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-Nx20DeviceConfigurationReport
+
+  # 'NX20-011 BIOS/version currency guidance (report only)'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-Nx20BiosCurrencyReport

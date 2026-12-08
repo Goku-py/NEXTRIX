@@ -1,14 +1,59 @@
 # SPDX-License-Identifier: MIT
 # NEXTRIX category task file. GENERATED FILE, do not edit by hand.
-# Source: registry/NX05.json (Memory Management). Playbook version 0.10.3.
-# No wizard-visible actions in the approved surface; this task is not referenced by main.yml.
+# Source: registry/NX05.json (Memory Management). Playbook version 0.11.0.
+# No playbook-visible actions; this task is not referenced by main.yml.
+# CLI-only entries are documented below as comments; the playbook never runs them.
 ---
 title: 'NEXTRIX NX05 - Memory Management'
 description: >
-  Generated from registry/NX05.json: 11 selectable tweak option(s)
-  No wizard-visible actions in the approved fourteen-checkbox surface (CLI-only).
+  Generated from registry/NX05.json: 11 selectable tweak(s); 0
+  playbook-visible, 11 CLI-only (documented, never executed)
   (option names are checkboxes or the Desktop/Laptop form factor). Function
   actions run the journaled NxCore engine; registry actions run the journaled
   Invoke-NxRegistryTweak pipeline (capture -> journal -> apply -> verify), never a raw engine write.
 actions:
-  - !status: {status: 'No wizard-visible actions in the approved surface; not referenced by main.yml.'}
+  - !status: {status: 'No playbook-visible actions; not referenced by main.yml.'}
+
+  # 'NX05-001 Normalize pagefile to system-managed'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Set-NxSystemManagedPagefile -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'SelectionPlusConfirmation'
+
+  # 'NX05-002 Custom pagefile configuration'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Set-NxCustomPagefile -Drive 'C:' -InitialSizeMB 1024 -MaximumSizeMB 8192 -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'ExplicitConsent'
+
+  # 'NX05-003 Disable pagefile'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Disable-NxPagefile -AcknowledgeCommitRisk -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'ExplicitConsent'
+
+  # 'NX05-004 Memory compression configuration'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Set-NxMemoryCompression -Enabled:$true -MinimumRamGB 16 -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'ExplicitConsent'
+
+  # 'NX05-005 Memory pressure & commit monitoring report'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxMemoryPressureReport
+
+  # 'NX05-006 Standby memory diagnostic report'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxStandbyMemoryReport
+
+  # 'NX05-007 Large System Cache'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Invoke-NxRegistryTweak -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management' -Name 'LargeSystemCache' -Kind 'DWord' -Data '1' -TweakId 'NX05-007' -TweakVersion '2' -Approval 'ExplicitConsent' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
+
+  # 'NX05-008 Clear pagefile at shutdown'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Invoke-NxRegistryTweak -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management' -Name 'ClearPageFileAtShutdown' -Kind 'DWord' -Data '1' -TweakId 'NX05-008' -TweakVersion '2' -Approval 'ExplicitConsent' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
+
+  # 'NX05-009 Crash dump configuration'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Set-NxCrashDumpConfiguration -DumpType 'Automatic' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'SelectionPlusConfirmation'
+
+  # 'NX05-010 Pool limit configuration'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Set-NxPoolLimitConfiguration -PoolUsageMaximum 60 -AcknowledgeSymptom -SymptomNote 'Documented paged-pool exhaustion symptom class (Event ID 2020/2004); see documentationSource' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved -Approval 'ExplicitConsent'
+
+  # 'NX05-011 Memory diagnostics suite'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxMemoryDiagnosticsReport

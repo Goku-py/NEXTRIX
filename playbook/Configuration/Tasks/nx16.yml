@@ -1,17 +1,66 @@
 # SPDX-License-Identifier: MIT
 # NEXTRIX category task file. GENERATED FILE, do not edit by hand.
-# Source: registry/NX16.json (Maintenance & Recovery). Playbook version 0.10.3.
-# No wizard-visible actions in the approved surface; this task is not referenced by main.yml.
+# Source: registry/NX16.json (Maintenance & Recovery). Playbook version 0.11.0.
+# No playbook-visible actions; this task is not referenced by main.yml.
+# CLI-only entries are documented below as comments; the playbook never runs them.
 # Routed out of this file: NX16-004 -> Tasks/nxcore.yml (unconditional pre-flight); NX16-013 -> CLI-only rollback (not an install action), NX16-014 -> CLI-only rollback (not an install action), NX16-015 -> CLI-only rollback (not an install action), NX16-016 -> CLI-only rollback (not an install action)
 ---
 title: 'NEXTRIX NX16 - Maintenance & Recovery'
 description: >
-  Generated from registry/NX16.json: 12 selectable tweak option(s)
-  No wizard-visible actions in the approved fourteen-checkbox surface (CLI-only).
+  Generated from registry/NX16.json: 12 selectable tweak(s); 0
+  playbook-visible, 12 CLI-only (documented, never executed)
   and 1 tweak(s) routed to the mandatory pre-flight
   and 4 CLI-only rollback entries (rollback is never an install action)
   (option names are checkboxes or the Desktop/Laptop form factor). Function
   actions run the journaled NxCore engine; registry actions run the journaled
   Invoke-NxRegistryTweak pipeline (capture -> journal -> apply -> verify), never a raw engine write.
 actions:
-  - !status: {status: 'No wizard-visible actions in the approved surface; not referenced by main.yml.'}
+  - !status: {status: 'No playbook-visible actions; not referenced by main.yml.'}
+
+  # 'NX16-001 System Restore enablement & configuration'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Enable-NxSystemRestore -JournalPath (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approval 'Selection'
+
+  # 'NX16-002 Pre-change restore point creation ritual'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Checkpoint-NxSystem -JournalPath (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approval 'Selection'
+
+  # 'NX16-003 Targeted registry backup'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Export-NxRegistryTargets
+
+  # 'NX16-005 Service configuration backup'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Export-NxServiceState
+
+  # 'NX16-006 Scheduled task backup'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Export-NxTaskState
+
+  # 'NX16-007 DISM health check & repair tooling'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Invoke-NxDismHealth -Mode 'Scan'
+
+  # 'NX16-008 SFC verification tooling'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Invoke-NxSfcVerify
+
+  # 'NX16-009 Component store cleanup (on-demand)'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Invoke-NxComponentCleanup
+
+  # 'NX16-010 Driver inventory & history report'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxDriverInventory
+
+  # 'NX16-011 Driver Store selective cleanup'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Invoke-NxDriverStoreClean -JournalPath (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approval 'ExplicitConsent'
+
+  # 'NX16-012 Windows build & UBR verification report'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxBuildReport
+
+  # 'NX16-017 Owner support-bundle export'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Export-NxSupportBundle -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal')

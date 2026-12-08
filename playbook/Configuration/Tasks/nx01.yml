@@ -1,17 +1,30 @@
 # SPDX-License-Identifier: MIT
 # NEXTRIX category task file. GENERATED FILE, do not edit by hand.
-# Source: registry/NX01.json (Windows Foundation). Playbook version 0.10.3.
-# Every action is option-gated (option name = checkbox or form factor):
-# unselected choices and the other form factor never run. Advanced/troubleshooting
-# entries are CLI-only and absent.
+# Source: registry/NX01.json (Windows Foundation). Playbook version 0.11.0.
+# Executable actions are option-gated (option name = checkbox or form factor):
+# unselected choices and the other form factor never run.
+# CLI-only entries are documented below as comments; the playbook never runs them.
+# Report-only entries (no apply actions) are documented below; nothing runs.
 ---
 title: 'NEXTRIX NX01 - Windows Foundation'
 description: >
-  Generated from registry/NX01.json: 16 selectable tweak option(s)
+  Generated from registry/NX01.json: 15 selectable tweak(s); 3
+  playbook-visible, 12 CLI-only (documented, never executed)
+  plus 1 report-only entry(ies) with no apply actions (documented only)
   (option names are checkboxes or the Desktop/Laptop form factor). Function
   actions run the journaled NxCore engine; registry actions run the journaled
   Invoke-NxRegistryTweak pipeline (capture -> journal -> apply -> verify), never a raw engine write.
 actions:
+
+  # 'NX01-001 Disable Windows tips & suggestions'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Invoke-NxRegistryTweak -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' -Name 'SubscribedContent-338388Enabled' -Kind 'DWord' -Data '0' -TweakId 'NX01-001' -TweakVersion '1' -Approval 'Selection' -Profiles 'P1','P2','P3','P4','P5','P6','P7','P8','P9' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
+  #   CLI: Invoke-NxRegistryTweak -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' -Name 'SoftLandingEnabled' -Kind 'DWord' -Data '0' -TweakId 'NX01-001' -TweakVersion '1' -Approval 'Selection' -Profiles 'P1','P2','P3','P4','P5','P6','P7','P8','P9' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
+  #   CLI: Invoke-NxRegistryTweak -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' -Name 'SystemPaneSuggestionsEnabled' -Kind 'DWord' -Data '0' -TweakId 'NX01-001' -TweakVersion '1' -Approval 'Selection' -Profiles 'P1','P2','P3','P4','P5','P6','P7','P8','P9' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
+
+  # 'NX01-002 Disable welcome experience'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Invoke-NxRegistryTweak -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' -Name 'SubscribedContent-310093Enabled' -Kind 'DWord' -Data '0' -TweakId 'NX01-002' -TweakVersion '1' -Approval 'Selection' -Profiles 'P1','P2','P3','P4','P5','P6','P7','P8','P9' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
 
   # 'NX01-003 Disable consumer experience / suggested apps'
   # Journaled write (ADR-006): Invoke-NxRegistryTweak captures the exact original,
@@ -27,6 +40,25 @@ actions:
     option: 'q-suggestions'
     weight: 2
 
+  # 'NX01-004 Disable Start menu suggestions'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Invoke-NxRegistryTweak -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' -Name 'SubscribedContent-338389Enabled' -Kind 'DWord' -Data '0' -TweakId 'NX01-004' -TweakVersion '2' -Approval 'Selection' -Profiles 'P1','P2','P3','P4','P5','P6','P7','P8','P9' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
+  #   CLI: Invoke-NxRegistryTweak -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Name 'Start_IrisRecommendations' -Kind 'DWord' -Data '0' -TweakId 'NX01-004' -TweakVersion '2' -Approval 'Selection' -Profiles 'P1','P2','P3','P4','P5','P6','P7','P8','P9' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
+
+  # 'NX01-005 Disable silent promotional app installs'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Invoke-NxRegistryTweak -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' -Name 'SilentInstalledAppsEnabled' -Kind 'DWord' -Data '0' -TweakId 'NX01-005' -TweakVersion '1' -Approval 'Selection' -Profiles 'P1','P2','P3','P4','P5','P6','P7','P8','P9' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
+
+  # 'NX01-006 Disable lock-screen promotional content'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Invoke-NxRegistryTweak -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' -Name 'RotatingLockScreenOverlayEnabled' -Kind 'DWord' -Data '0' -TweakId 'NX01-006' -TweakVersion '1' -Approval 'Selection' -Profiles 'P1','P2','P3','P4','P5','P6','P7','P8','P9' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
+  #   CLI: Invoke-NxRegistryTweak -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' -Name 'SubscribedContent-338387Enabled' -Kind 'DWord' -Data '0' -TweakId 'NX01-006' -TweakVersion '1' -Approval 'Selection' -Profiles 'P1','P2','P3','P4','P5','P6','P7','P8','P9' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
+
+  # 'NX01-007 Notification defaults configuration'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Invoke-NxRegistryTweak -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\PushNotifications' -Name 'ToastEnabled' -Kind 'DWord' -Data '1' -TweakId 'NX01-007' -TweakVersion '2' -Approval 'Selection' -Profiles 'P1','P2','P3','P4','P5','P6','P7','P8','P9' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
+  #   CLI: Invoke-NxRegistryTweak -Path 'HKCU:\Software\Policies\Microsoft\Windows\CurrentVersion\PushNotifications' -Name 'NoToastApplicationNotificationOnLockScreen' -Kind 'DWord' -Data '1' -TweakId 'NX01-007' -TweakVersion '2' -Approval 'Selection' -Profiles 'P1','P2','P3','P4','P5','P6','P7','P8','P9' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
+
   # 'NX01-008 Global UWP background-app permission policy'
   - !powerShell:
     command: |
@@ -39,16 +71,49 @@ actions:
     option: 'q-bgapps'
     weight: 2
 
+  # 'NX01-010 Disable search highlights'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Invoke-NxRegistryTweak -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Search' -Name 'EnableDynamicContentInWSB' -Kind 'DWord' -Data '0' -TweakId 'NX01-010' -TweakVersion '2' -Approval 'Selection' -Profiles 'P1','P2','P3','P4','P5','P6','P7','P8','P9' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
+  #   CLI: Invoke-NxRegistryTweak -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\SearchSettings' -Name 'IsDynamicSearchBoxEnabled' -Kind 'DWord' -Data '0' -TweakId 'NX01-010' -TweakVersion '2' -Approval 'Selection' -Profiles 'P1','P2','P3','P4','P5','P6','P7','P8','P9' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
+
   # 'NX01-011 Delivery Optimization configuration'
   # Journaled write (ADR-006): Invoke-NxRegistryTweak captures the exact original,
   # journals BEFORE mutating, verifies, and restores the original on failure.
   - !powerShell:
     command: |
       foreach ($m in (Get-ChildItem -LiteralPath . -Filter 'Nx*.ps1' -File | Sort-Object -Property Name)) { . $m.FullName }
-      Invoke-NxRegistryTweak -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization' -Name 'DODownloadMode' -Kind 'DWord' -Data '0' -TweakId 'NX01-011' -TweakVersion '1' -Approval 'Selection' -Profiles 'P1','P2','P3','P4','P5','P6','P7','P8','P9' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
+      Invoke-NxRegistryTweak -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization' -Name 'DODownloadMode' -Kind 'DWord' -Data '0' -TweakId 'NX01-011' -TweakVersion '2' -Approval 'Selection' -Profiles 'P1','P2','P3','P4','P5','P6','P7','P8','P9' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
     exeDir: true
     wait: true
     runas: currentUserElevated
     errorAction: Notify
     option: 'q-delivery'
     weight: 2
+
+  # 'NX01-012 Automatic maintenance schedule'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Invoke-NxRegistryTweak -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\Task Scheduler\Maintenance' -Name 'WakeUp' -Kind 'DWord' -Data '0' -TweakId 'NX01-012' -TweakVersion '1' -Approval 'Selection' -Profiles 'P1','P2','P3','P4','P5','P6','P7','P8','P9' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
+
+  # 'NX01-013 Windows Update active hours configuration'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Invoke-NxRegistryTweak -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate' -Name 'SetActiveHours' -Kind 'DWord' -Data '1' -TweakId 'NX01-013' -TweakVersion '2' -Approval 'Selection' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
+  #   CLI: Invoke-NxRegistryTweak -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate' -Name 'ActiveHoursStart' -Kind 'DWord' -Data '8' -TweakId 'NX01-013' -TweakVersion '2' -Approval 'Selection' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
+  #   CLI: Invoke-NxRegistryTweak -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate' -Name 'ActiveHoursEnd' -Kind 'DWord' -Data '17' -TweakId 'NX01-013' -TweakVersion '2' -Approval 'Selection' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
+
+  # 'NX01-014 Restart notification configuration'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Invoke-NxRegistryTweak -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate' -Name 'SetUpdateNotificationLevel' -Kind 'DWord' -Data '1' -TweakId 'NX01-014' -TweakVersion '1' -Approval 'Selection' -Profiles 'P1','P2','P3','P4','P5','P6','P7','P8','P9' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
+  #   CLI: Invoke-NxRegistryTweak -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate' -Name 'UpdateNotificationLevel' -Kind 'DWord' -Data '1' -TweakId 'NX01-014' -TweakVersion '1' -Approval 'Selection' -Profiles 'P1','P2','P3','P4','P5','P6','P7','P8','P9' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
+
+  # 'NX01-015 Optional features & components management'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxOptionalFeatureInventory
+  #   invocation requires an operator-supplied parameter value (not emitted)
+
+  # 'NX01-016 Default application associations'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   invocation requires an operator-supplied parameter value (not emitted)
+
+  # 'NX01-009 Windows Search indexing scope configuration'
+  #   report-only: modificationType 'none' with no apply actions; nothing to run.
+  #   See the registry entry for the report and verification procedure.

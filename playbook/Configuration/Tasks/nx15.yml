@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: MIT
 # NEXTRIX category task file. GENERATED FILE, do not edit by hand.
-# Source: registry/NX15.json (Visual & Interface). Playbook version 0.10.3.
-# Every action is option-gated (option name = checkbox or form factor):
-# unselected choices and the other form factor never run. Advanced/troubleshooting
-# entries are CLI-only and absent.
+# Source: registry/NX15.json (Visual & Interface). Playbook version 0.11.0.
+# Executable actions are option-gated (option name = checkbox or form factor):
+# unselected choices and the other form factor never run.
+# CLI-only entries are documented below as comments; the playbook never runs them.
 ---
 title: 'NEXTRIX NX15 - Visual & Interface'
 description: >
-  Generated from registry/NX15.json: 14 selectable tweak option(s)
+  Generated from registry/NX15.json: 14 selectable tweak(s); 3
+  playbook-visible, 11 CLI-only (documented, never executed)
   (option names are checkboxes or the Desktop/Laptop form factor). Function
   actions run the journaled NxCore engine; registry actions run the journaled
   Invoke-NxRegistryTweak pipeline (capture -> journal -> apply -> verify), never a raw engine write.
@@ -54,3 +55,51 @@ actions:
     errorAction: Notify
     option: 'q-visual'
     weight: 2
+
+  # 'NX15-004 Taskbar configuration set'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Set-NxTaskbarConfiguration -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approval 'SelectionPlusConfirmation'
+
+  # 'NX15-005 Start menu recommendations configuration'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Set-NxStartRecommendations -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approval 'SelectionPlusConfirmation'
+
+  # 'NX15-006 Explorer configuration set'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Invoke-NxRegistryTweak -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Name 'LaunchTo' -Kind 'DWord' -Data '1' -TweakId 'NX15-006' -TweakVersion '2' -Approval 'Selection' -Profiles 'P1','P2','P3','P4','P5','P6','P8','P9' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
+  #   CLI: Invoke-NxRegistryTweak -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Name 'SeparateProcess' -Kind 'DWord' -Data '0' -TweakId 'NX15-006' -TweakVersion '2' -Approval 'Selection' -Profiles 'P1','P2','P3','P4','P5','P6','P8','P9' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
+
+  # 'NX15-007 File extension visibility'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Invoke-NxRegistryTweak -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Name 'HideFileExt' -Kind 'DWord' -Data '0' -TweakId 'NX15-007' -TweakVersion '1' -Approval 'Selection' -Profiles 'P1','P2','P3','P4','P5','P6','P8','P9' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
+
+  # 'NX15-008 Hidden files visibility'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Invoke-NxRegistryTweak -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Name 'Hidden' -Kind 'DWord' -Data '1' -TweakId 'NX15-008' -TweakVersion '1' -Approval 'Selection' -Profiles 'P1','P2','P3','P4','P5','P6','P8','P9' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
+
+  # 'NX15-009 Context menu configuration (classic / new)'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Get-NxContextMenuState
+
+  # 'NX15-010 Explorer compact view'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Invoke-NxRegistryTweak -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Name 'UseCompactMode' -Kind 'DWord' -Data '1' -TweakId 'NX15-010' -TweakVersion '1' -Approval 'Selection' -Profiles 'P1','P2','P3','P4','P5','P6','P8','P9' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
+
+  # 'NX15-011 Notification Center configuration'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Invoke-NxRegistryTweak -Path 'HKCU:\Software\Policies\Microsoft\Windows\Explorer' -Name 'DisableNotificationCenter' -Kind 'DWord' -Data '1' -TweakId 'NX15-011' -TweakVersion '2' -Approval 'Selection' -Profiles 'P1','P2','P3','P4','P5','P6','P8','P9' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
+
+  # 'NX15-012 Lock screen configuration (image vs Spotlight)'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Invoke-NxRegistryTweak -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager' -Name 'RotatingLockScreenEnabled' -Kind 'DWord' -Data '0' -TweakId 'NX15-012' -TweakVersion '1' -Approval 'Selection' -Profiles 'P1','P2','P3','P4','P5','P6','P8','P9' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
+
+  # 'NX15-013 Desktop icon configuration'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Invoke-NxRegistryTweak -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -Name 'HideIcons' -Kind 'DWord' -Data '0' -TweakId 'NX15-013' -TweakVersion '1' -Approval 'Selection' -Profiles 'P1','P2','P3','P4','P5','P6','P8','P9' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
+  #   CLI: Invoke-NxRegistryTweak -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\NewStartPanel' -Name '{20D04FE0-3AEA-1069-A2D8-08002B30309D}' -Kind 'DWord' -Data '0' -TweakId 'NX15-013' -TweakVersion '1' -Approval 'Selection' -Profiles 'P1','P2','P3','P4','P5','P6','P8','P9' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
+  #   CLI: Invoke-NxRegistryTweak -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\NewStartPanel' -Name '{645FF040-5081-101B-9F08-00AA002F954E}' -Kind 'DWord' -Data '0' -TweakId 'NX15-013' -TweakVersion '1' -Approval 'Selection' -Profiles 'P1','P2','P3','P4','P5','P6','P8','P9' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
+
+  # 'NX15-014 Font smoothing configuration'
+  #   CLI-only: not a wizard option, never executed by this playbook.
+  #   CLI: Invoke-NxRegistryTweak -Path 'HKCU:\Control Panel\Desktop' -Name 'FontSmoothing' -Kind 'String' -Data '2' -TweakId 'NX15-014' -TweakVersion '1' -Approval 'Selection' -Profiles 'P1','P2','P3','P4','P5','P6','P8','P9' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
+  #   CLI: Invoke-NxRegistryTweak -Path 'HKCU:\Control Panel\Desktop' -Name 'FontSmoothingType' -Kind 'DWord' -Data '2' -TweakId 'NX15-014' -TweakVersion '1' -Approval 'Selection' -Profiles 'P1','P2','P3','P4','P5','P6','P8','P9' -JournalRoot (Join-Path $env:ProgramData 'NEXTRIX\Journal') -Approved
