@@ -177,7 +177,7 @@ try {
     Assert-Nx 'preflight: hardware.json + build.json written' ((Test-Path (Join-Path $rH.backupSetPath 'hardware.json')) -and (Test-Path (Join-Path $rH.backupSetPath 'build.json')))
     Assert-Nx 'preflight: backup artifacts share one set' ((Test-Path (Join-Path $rH.backupSetPath 'registry-index.json')) -and (Test-Path (Join-Path $rH.backupSetPath 'services-baseline.json')) -and (Test-Path (Join-Path $rH.backupSetPath 'tasks-baseline.json')))
     Assert-Nx 'preflight: journal armed at temp root' (Test-Path (Join-Path $jrnH 'manifest.json'))
-    $rH2 = Invoke-NxPreFlight -JournalRoot $jrnH -BackupRoot $bkpH
+    $rH2 = Invoke-NxPreFlight -JournalRoot $jrnH -BackupRoot $bkpH -RegistryPaths @('HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion')
     $jiStep = @($rH2.steps | Where-Object { $_.name -eq 'journal-init' })[0]
     Assert-Nx 'preflight: existing journal is reused on second run (upgrade-safe)' ($jiStep.outcome -eq 'Complete' -and $jiStep.detail -match 'reused')
     Assert-Nx 'preflight: gate open on reuse (allComplete true, journalReused flagged)' ($rH2.allComplete -eq $true -and $rH2.journalReused -eq $true)
@@ -243,6 +243,124 @@ try {
         Assert-Nx 'bundle: machine name scrubbed from all text' (-not $allText.Contains($env:COMPUTERNAME))
     }
     Assert-Nx 'bundle: nothing-uploaded flag + redaction summary field present' ($rL.nothingUploaded -eq $true -and $null -ne $rL.redactionSummary)
+
+    # ------------------------------------------------------------------------
+    # M. Invoke-NxPreFlight capture gate: an ALL-EMPTY target set must fail
+    #    closed; a non-empty set still completes; a Checkpoint-NxSystem failure
+    #    gates the run. Report reads + exports are stubbed so the gate result is
+    #    decided only by the target-set/restore-point logic (deterministic, no
+    #    mutation, no real restore point).
+    # ------------------------------------------------------------------------
+    $noTargetRx = 'no\s+(pre-?flight\s+)?targets?|targets?\s+(are\s+)?empty|all\s+target\s+sets?\s+empty'
+    $realHwReport    = ${function:Get-NxHardwareReport}
+    $realBuildReport = ${function:Get-NxBuildReport}
+    $realRegExport   = ${function:Export-NxRegistryTargets}
+    $realSvcExport   = ${function:Export-NxServiceState}
+    $realTaskExport  = ${function:Export-NxTaskState}
+    $realEnableRestore = ${function:Enable-NxSystemRestore}
+    $realCheckpoint  = ${function:Checkpoint-NxSystem}
+    $pfOrder = New-Object System.Collections.Generic.List[string]
+    try {
+        Set-Item -Path Function:\Get-NxHardwareReport -Value { [pscustomobject]@{ stub = $true } }
+        Set-Item -Path Function:\Get-NxBuildReport -Value { [pscustomobject]@{ readSucceeded = $true; stub = $true } }
+        Set-Item -Path Function:\Export-NxRegistryTargets -Value { param($Paths, $DestinationPath) [pscustomobject]@{ failedCount = 0; exportedCount = @($Paths).Count; skippedCount = 0; indexFile = (Join-Path $DestinationPath 'registry-index.json') } }
+        Set-Item -Path Function:\Export-NxServiceState -Value { param($Services, $DestinationPath) [pscustomobject]@{ allSucceeded = $true; regFile = (Join-Path $DestinationPath 'services.reg') } }
+        Set-Item -Path Function:\Export-NxTaskState -Value { param($Tasks, $DestinationPath) [pscustomobject]@{ failedCount = 0; exportedCount = @($Tasks).Count; baselineFile = (Join-Path $DestinationPath 'tasks-baseline.json') } }
+        # Protection defaults to success; scenarios override the stubs below.
+        Set-Item -Path Function:\Enable-NxSystemRestore -Value { param($JournalPath, $Approval, $Profiles, [switch]$Plan) $null = $pfOrder.Add('enable'); [pscustomobject]@{ allSucceeded = $true; outcome = 'Complete'; steps = @() } }
+        Set-Item -Path Function:\Checkpoint-NxSystem -Value { param($JournalPath, $Approval, $Profiles, [switch]$Plan) $null = $pfOrder.Add('checkpoint'); [pscustomobject]@{ allSucceeded = $true; outcome = 'Complete'; verification = 'stubbed' } }
+
+        # M1. All three target sets empty -> capture gate FAILS closed BEFORE any
+        #     protection/checkpoint mutation (security fix). -IncludeRestorePoint is
+        #     passed deliberately: if the gate ran after protection the stubs would
+        #     record enable/checkpoint calls.
+        $pfOrder.Clear()
+        $jrnM1 = Join-Path $tmpRoot 'journal-m1'
+        $bkpM1 = Join-Path $tmpRoot 'backup-m1'
+        $rM1 = Invoke-NxPreFlight -JournalRoot $jrnM1 -BackupRoot $bkpM1 -IncludeRestorePoint
+        $noTargetSteps = @($rM1.steps | Where-Object { $_.outcome -eq 'Failed' -and ("$($_.name) $($_.detail)" -match $noTargetRx) })
+        Assert-Nx 'preflight empty: allComplete is false' ($rM1.allComplete -eq $false)
+        Assert-Nx 'preflight empty: a Failed "no targets" gate step is recorded' ($noTargetSteps.Count -ge 1) ("failed=$(@($rM1.steps | Where-Object { $_.outcome -eq 'Failed' }).Count)")
+        Assert-Nx 'preflight empty: Enable-NxSystemRestore not called' (-not (@($pfOrder) -contains 'enable')) ("order=$(@($pfOrder) -join ',')")
+        Assert-Nx 'preflight empty: Checkpoint-NxSystem not called' (-not (@($pfOrder) -contains 'checkpoint')) ("order=$(@($pfOrder) -join ',')")
+        # Per-set steps may still read "Complete, no ... targets declared"; the Failed
+        # target-set gate step above is what refuses to certify the all-empty run.
+
+        # M2. A non-empty target set still behaves as before (no false failure).
+        $jrnM2 = Join-Path $tmpRoot 'journal-m2'
+        $bkpM2 = Join-Path $tmpRoot 'backup-m2'
+        $rM2 = Invoke-NxPreFlight -JournalRoot $jrnM2 -BackupRoot $bkpM2 -RegistryPaths @('HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion')
+        $regStep = @($rM2.steps | Where-Object { $_.name -eq 'registry-backup' })[0]
+        $m2NoTarget = @($rM2.steps | Where-Object { $_.outcome -eq 'Failed' -and ("$($_.name) $($_.detail)" -match $noTargetRx) })
+        Assert-Nx 'preflight non-empty: allComplete stays true' ($rM2.allComplete -eq $true)
+        Assert-Nx 'preflight non-empty: declared registry target reports Complete' ($null -ne $regStep -and $regStep.outcome -eq 'Complete') ("outcome=$(if ($null -ne $regStep) { $regStep.outcome } else { 'missing' })")
+        Assert-Nx 'preflight non-empty: no false "no targets" failure' ($m2NoTarget.Count -eq 0) ("failed=$($m2NoTarget.Count)")
+
+        # M3. Checkpoint-NxSystem failure (protection succeeds) must gate closed.
+        $pfOrder.Clear()
+        Set-Item -Path Function:\Checkpoint-NxSystem -Value { param($JournalPath, $Approval, $Profiles, [switch]$Plan) $null = $pfOrder.Add('checkpoint'); [pscustomobject]@{ allSucceeded = $false; outcome = 'Failed'; verification = 'stubbed restore-point failure' } }
+        $jrnM3 = Join-Path $tmpRoot 'journal-m3'
+        $bkpM3 = Join-Path $tmpRoot 'backup-m3'
+        $rM3 = Invoke-NxPreFlight -JournalRoot $jrnM3 -BackupRoot $bkpM3 -RegistryPaths @('HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion') -IncludeRestorePoint
+        $rpStep = @($rM3.steps | Where-Object { $_.name -eq 'restore-point' })[0]
+        $protStep3 = @($rM3.steps | Where-Object { $_.name -eq 'restore-protection' })[0]
+        Assert-Nx 'preflight: Checkpoint-NxSystem failure makes allComplete false' ($rM3.allComplete -eq $false)
+        Assert-Nx 'preflight: Checkpoint-NxSystem failure records a Failed restore-point step' ($null -ne $rpStep -and $rpStep.outcome -eq 'Failed') ("outcome=$(if ($null -ne $rpStep) { $rpStep.outcome } else { 'missing' })")
+        Assert-Nx 'preflight: protection still succeeded before the checkpoint attempt' ($null -ne $protStep3 -and $protStep3.outcome -eq 'Complete') ("outcome=$(if ($null -ne $protStep3) { $protStep3.outcome } else { 'missing' })")
+
+        # M4. Success: System Restore protection is ensured BEFORE the checkpoint.
+        $pfOrder.Clear()
+        Set-Item -Path Function:\Enable-NxSystemRestore -Value { param($JournalPath, $Approval, $Profiles, [switch]$Plan) $null = $pfOrder.Add('enable'); [pscustomobject]@{ allSucceeded = $true; outcome = 'Complete'; steps = @() } }
+        Set-Item -Path Function:\Checkpoint-NxSystem -Value { param($JournalPath, $Approval, $Profiles, [switch]$Plan) $null = $pfOrder.Add('checkpoint'); [pscustomobject]@{ allSucceeded = $true; outcome = 'Complete'; verification = 'stubbed' } }
+        $jrnM4 = Join-Path $tmpRoot 'journal-m4'
+        $bkpM4 = Join-Path $tmpRoot 'backup-m4'
+        $rM4 = Invoke-NxPreFlight -JournalRoot $jrnM4 -BackupRoot $bkpM4 -RegistryPaths @('HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion') -IncludeRestorePoint
+        $protStep4 = @($rM4.steps | Where-Object { $_.name -eq 'restore-protection' })[0]
+        $rpStep4 = @($rM4.steps | Where-Object { $_.name -eq 'restore-point' })[0]
+        Assert-Nx 'preflight success: protection ensured before checkpoint' ((@($pfOrder) -join ',') -eq 'enable,checkpoint') ("order=$(@($pfOrder) -join ',')")
+        Assert-Nx 'preflight success: protection step Complete' ($null -ne $protStep4 -and $protStep4.outcome -eq 'Complete') ("outcome=$(if ($null -ne $protStep4) { $protStep4.outcome } else { 'missing' })")
+        Assert-Nx 'preflight success: restore-point step Complete' ($null -ne $rpStep4 -and $rpStep4.outcome -eq 'Complete') ("outcome=$(if ($null -ne $rpStep4) { $rpStep4.outcome } else { 'missing' })")
+        Assert-Nx 'preflight success: allComplete true' ($rM4.allComplete -eq $true)
+
+        # M5. Protection failure: no checkpoint attempted; gate closed.
+        $pfOrder.Clear()
+        Set-Item -Path Function:\Enable-NxSystemRestore -Value { param($JournalPath, $Approval, $Profiles, [switch]$Plan) $null = $pfOrder.Add('enable'); [pscustomobject]@{ allSucceeded = $false; outcome = 'Failed'; steps = @([pscustomobject]@{ name = 'enable-protection'; outcome = 'Failed'; detail = 'stubbed enable failure' }) } }
+        Set-Item -Path Function:\Checkpoint-NxSystem -Value { param($JournalPath, $Approval, $Profiles, [switch]$Plan) $null = $pfOrder.Add('checkpoint'); [pscustomobject]@{ allSucceeded = $true; outcome = 'Complete'; verification = 'stubbed' } }
+        $jrnM5 = Join-Path $tmpRoot 'journal-m5'
+        $bkpM5 = Join-Path $tmpRoot 'backup-m5'
+        $rM5 = Invoke-NxPreFlight -JournalRoot $jrnM5 -BackupRoot $bkpM5 -RegistryPaths @('HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion') -IncludeRestorePoint
+        $protStep5 = @($rM5.steps | Where-Object { $_.name -eq 'restore-protection' })[0]
+        $rpStep5 = @($rM5.steps | Where-Object { $_.name -eq 'restore-point' })[0]
+        Assert-Nx 'preflight protection failure: protection step Failed' ($null -ne $protStep5 -and $protStep5.outcome -eq 'Failed') ("outcome=$(if ($null -ne $protStep5) { $protStep5.outcome } else { 'missing' })")
+        Assert-Nx 'preflight protection failure: restore-point step Failed' ($null -ne $rpStep5 -and $rpStep5.outcome -eq 'Failed') ("outcome=$(if ($null -ne $rpStep5) { $rpStep5.outcome } else { 'missing' })")
+        Assert-Nx 'preflight protection failure: allComplete false' ($rM5.allComplete -eq $false)
+        Assert-Nx 'preflight protection failure: Checkpoint-NxSystem not called' (-not (@($pfOrder) -contains 'checkpoint')) ("order=$(@($pfOrder) -join ',')")
+    } finally {
+        Set-Item -Path Function:\Get-NxHardwareReport -Value $realHwReport
+        Set-Item -Path Function:\Get-NxBuildReport -Value $realBuildReport
+        Set-Item -Path Function:\Export-NxRegistryTargets -Value $realRegExport
+        Set-Item -Path Function:\Export-NxServiceState -Value $realSvcExport
+        Set-Item -Path Function:\Export-NxTaskState -Value $realTaskExport
+        Set-Item -Path Function:\Enable-NxSystemRestore -Value $realEnableRestore
+        Set-Item -Path Function:\Checkpoint-NxSystem -Value $realCheckpoint
+    }
+
+    # ------------------------------------------------------------------------
+    # N. Shipped generated pre-flight contract: the real targets and
+    #    -IncludeRestorePoint must reach the command; Halt must stay.
+    # ------------------------------------------------------------------------
+    $nx16Repo = Join-Path $PSScriptRoot '..\..'
+    $nxcorePath = Join-Path $nx16Repo 'playbook\Configuration\Tasks\nxcore.yml'
+    $nxcoreYml = if (Test-Path -LiteralPath $nxcorePath) { Get-Content -LiteralPath $nxcorePath -Raw -Encoding UTF8 } else { '' }
+    $nxcoreFlat = ($nxcoreYml -replace "`r?`n", ' ')
+    $targetArgRx = '-(RegistryPaths|RegistryPath|ServiceNames|Services|Tasks|TaskPaths|TargetsFile|TargetsPath|Targets)\b'
+    $hasTargetArg = $nxcoreFlat -match ($targetArgRx + '')
+    $emptyTargetArg = $nxcoreFlat -match ('(' + $targetArgRx + ")\s+(\(?@\(\s*\)\)?|'')")
+    Assert-Nx 'generated nxcore.yml exists' (-not [string]::IsNullOrWhiteSpace($nxcoreYml))
+    Assert-Nx 'generated nxcore.yml passes -IncludeRestorePoint' ($nxcoreFlat -match 'Invoke-NxPreFlight[^#]*?-IncludeRestorePoint')
+    Assert-Nx 'generated nxcore.yml passes non-empty targets or a targets-file' ($hasTargetArg -and -not $emptyTargetArg) ("hasTargetArg=$hasTargetArg empty=$emptyTargetArg")
+    Assert-Nx 'generated nxcore.yml keeps errorAction: Halt' ($nxcoreYml -match 'errorAction:\s*Halt')
+    Assert-Nx 'generated nxcore.yml notes protection enablement' (($nxcoreYml -match '(?i)protection') -and ($nxcoreYml -match '(?i)enabl')) ("protection=$([bool]($nxcoreYml -match '(?i)protection')) enable=$([bool]($nxcoreYml -match '(?i)enabl'))")
 } finally {
     Remove-Item -LiteralPath $tmpRoot -Recurse -Force -ErrorAction SilentlyContinue
 }

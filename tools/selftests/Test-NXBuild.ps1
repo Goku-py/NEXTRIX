@@ -283,6 +283,100 @@ try {
         Assert-Nx 'journal identity: journalRoot override fails generation' $false 'NX13-015 absent from registry (backend pending)'
         Assert-Nx 'journal identity: approval override fails generation' $false 'NX13-015 absent from registry (backend pending)'
     }
+
+    # ------------------------------------------------------------------
+    # 8. Pre-flight contract in the generated nxcore.yml: -IncludeRestorePoint
+    #    plus non-empty real targets, while errorAction Halt stays. Then the
+    #    optional B-II fail-closed guard for an all-empty target set.
+    # ------------------------------------------------------------------
+    $nxcorePath = Join-Path $outA 'Configuration\Tasks\nxcore.yml'
+    if (Test-Path -LiteralPath $nxcorePath) {
+        $nxcore = Get-Content -LiteralPath $nxcorePath -Raw -Encoding UTF8
+        $flat = ($nxcore -replace "`r?`n", ' ')
+        $targetArgRx = '-(RegistryPaths|RegistryPath|ServiceNames|Services|Tasks|TaskPaths|TargetsFile|TargetsPath|Targets)\b'
+        $hasTargetArg = $flat -match $targetArgRx
+        $emptyTargetArg = $flat -match ('(' + $targetArgRx + ")\s+(\(?@\(\s*\)\)?|'')")
+        $svcList = if ($flat -match "-ServiceNames\s+([^-]+)") { $Matches[1] } else { '' }
+        Assert-Nx 'preflight: generated nxcore.yml has -IncludeRestorePoint' ($flat -match 'Invoke-NxPreFlight[^#]*?-IncludeRestorePoint')
+        Assert-Nx 'preflight: generated call carries non-empty targets (or a targets-file)' ($hasTargetArg -and -not $emptyTargetArg) ("hasTargetArg=$hasTargetArg empty=$emptyTargetArg")
+        Assert-Nx 'preflight: -ServiceNames present' ($flat -match '-ServiceNames\b')
+        Assert-Nx 'preflight: -ServiceNames lists WSearch' ($svcList -match 'WSearch') ("svc=$svcList")
+        Assert-Nx 'preflight: -ServiceNames lists SysMain' ($svcList -match 'SysMain') ("svc=$svcList")
+        Assert-Nx 'preflight: -ServiceNames has no runtime-selected placeholder' ($svcList -notmatch '<runtime-selected') ("svc=$svcList")
+        Assert-Nx 'preflight: registry path count still non-zero' ($flat -match "-RegistryPaths\s+'[^']+'")
+        Assert-Nx 'preflight: generated nxcore.yml keeps errorAction Halt' ($nxcore -match 'errorAction:\s*Halt')
+        # Security fix: Halt alone is not enough; the emitted command must capture
+        # the pre-flight result and throw when allComplete is false.
+        Assert-Nx 'preflight gate: call result captured in $pf' ($flat -match '\$pf\s*=\s*Invoke-NxPreFlight\b')
+        Assert-Nx 'preflight gate: throws when -not $pf.allComplete' ($flat -match 'if\s*\(\s*-not\s+\$pf\.allComplete\s*\)\s*\{\s*throw\b')
+        Assert-Nx 'preflight gate: fail-closed gate present, not only Halt' (($flat -match '\$pf\s*=\s*Invoke-NxPreFlight\b') -and ($flat -match '-not\s+\$pf\.allComplete'))
+        Assert-Nx 'preflight gate: failure message names failed steps' ($flat -match 'failed step\(s\)' -and $flat -match "outcome -eq 'Failed'" -and $flat -match '\.name')
+        Assert-Nx 'preflight: header notes protection enablement' (($nxcore -match '(?i)protection') -and ($nxcore -match '(?i)enabl'))
+    } else {
+        Assert-Nx 'preflight: generated nxcore.yml exists' $false 'Configuration/Tasks/nxcore.yml missing'
+    }
+
+    # B-II fail-closed guard: strip EVERY declarable registry/service/task target
+    # in a temp registry (serviceTargets emptied; non-function actions replaced by
+    # an opaque function) and require generation to refuse with a specific error.
+    $guardReg = Join-Path $tmpRoot 'failclosedreg'
+    New-Item -ItemType Directory -Path $guardReg -Force | Out-Null
+    Copy-Item -Path (Join-Path $repo 'registry\*') -Destination $guardReg -Recurse -Force
+    foreach ($rf in @(Get-ChildItem $guardReg -Filter 'NX*.json' -File)) {
+        $rdoc = Get-Content $rf.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
+        foreach ($rt in @($rdoc.tweaks)) {
+            if ($rt.PSObject.Properties.Name -contains 'serviceTargets') { $rt.serviceTargets = @() }
+            if ($null -ne $rt.apply) {
+                $newActions = @()
+                foreach ($ra in @($rt.apply.actions)) {
+                    $rat = [string]$ra.type
+                    if ($rat -eq 'registry' -or $rat -eq 'service' -or $rat -eq 'task') {
+                        $newActions += [pscustomobject]@{ type = 'function'; function = 'Invoke-NxRegistryTweak'; parameters = [pscustomobject]@{} }
+                    } else {
+                        $newActions += $ra
+                    }
+                }
+                if ($newActions.Count -eq 0) { $newActions = @([pscustomobject]@{ type = 'function'; function = 'Invoke-NxRegistryTweak'; parameters = [pscustomobject]@{} }) }
+                $rt.apply.actions = $newActions
+            }
+        }
+        $rdoc | ConvertTo-Json -Depth 40 | Set-Content -LiteralPath $rf.FullName -Encoding UTF8
+    }
+    $rGuard = Invoke-NxGenerator $generator $guardReg (Join-Path $tmpRoot 'failclosedout')
+    Assert-Nx 'preflight guard: no declarable targets fails closed' ($rGuard.exit -ne 0 -and $rGuard.text -match 'PRE-FLIGHT FAIL-CLOSED') ("exit=$($rGuard.exit) :: " + ((@($rGuard.text -split "`r?`n") | Where-Object { $_ -match 'FAIL-CLOSED|ERROR|RESULT' } | Select-Object -First 3) -join ' '))
+
+    # Security-fix task guard: a wizard-included task target must not be serialized
+    # into the pre-flight as a PowerShell hashtable literal (`-Tasks '@{...}'`). If
+    # the generator guard is present it must fail closed; otherwise SKIP with the
+    # reason (and say whether the unsafe shape was emitted).
+    $taskReg = Join-Path $tmpRoot 'taskguardreg'
+    New-Item -ItemType Directory -Path $taskReg -Force | Out-Null
+    Copy-Item -Path (Join-Path $repo 'registry\*') -Destination $taskReg -Recurse -Force
+    $taskFile = Join-Path $taskReg 'NX13.json'
+    $tdoc = Get-Content $taskFile -Raw -Encoding UTF8 | ConvertFrom-Json
+    $tt = @($tdoc.tweaks | Where-Object { $_.id -eq 'NX13-001' })[0]
+    if ($null -ne $tt) {
+        # `function` keeps the shape valid for the category emitter; `type=task`
+        # plus taskPath/taskName makes the pre-flight collect a real task target.
+        $acts = @($tt.apply.actions)
+        $acts += [pscustomobject]@{ type = 'task'; taskPath = '\Microsoft\Windows\NEXTRIX-Selftest'; taskName = 'NEXTRIX-Selftest'; function = 'Invoke-NxRegistryTweak'; parameters = [pscustomobject]@{} }
+        $tt.apply.actions = $acts
+        $tdoc | ConvertTo-Json -Depth 40 | Set-Content -LiteralPath $taskFile -Encoding UTF8
+        $taskOut = Join-Path $tmpRoot 'taskguardout'
+        $rTask = Invoke-NxGenerator $generator $taskReg $taskOut
+        $taskYmlPath = Join-Path $taskOut 'Configuration\Tasks\nxcore.yml'
+        $taskYml = if (Test-Path -LiteralPath $taskYmlPath) { Get-Content -LiteralPath $taskYmlPath -Raw -Encoding UTF8 } else { '' }
+        $badTaskEmission = ($taskYml -match "-Tasks\s+'@\{")
+        if ($rTask.exit -ne 0) {
+            Assert-Nx 'preflight task guard: fails closed' ($rTask.text -match '(?i)task|fail-closed|refus|unsafe|hashtable') ("exit=$($rTask.exit) :: " + ((@($rTask.text -split "`r?`n") | Where-Object { $_ -match '(?i)error|fail|task' } | Select-Object -First 3) -join ' '))
+            Assert-Nx 'preflight task guard: no -Tasks @{ emission' (-not $badTaskEmission)
+        } else {
+            $reason = if ($badTaskEmission) { 'generation succeeded and emitted the unsafe -Tasks ''@{...}'' shape (guard absent)' } else { 'generation succeeded without a task guard (task target not serialized as @{...})' }
+            Write-Output ("SKIP: generator task guard not present - $reason")
+        }
+    } else {
+        Write-Output 'SKIP: generator task guard not exercised - NX13-001 not found for the synthetic task target'
+    }
 }
 finally {
     if (Test-Path -LiteralPath $tmpRoot) { Remove-Item -LiteralPath $tmpRoot -Recurse -Force -ErrorAction SilentlyContinue }

@@ -318,6 +318,351 @@ try {
 
     $liveStates = Get-NxSleepStateAvailability
     Assert-Nx 'live: /a parses' ($liveStates.parseOk -eq $true) "exit=$($liveStates.exitCode)"
+
+    # ---------------------------------------------------------------------
+    # 14. NX09-002 lifecycle: create -> activate -> verify -> fallback, plus
+    #     only-if-ours rollback. Uses an INJECTED fake powercfg; the real
+    #     powercfg /setactive is NEVER called (SAFETY boundary).
+    # ---------------------------------------------------------------------
+    $fakeBalanced  = '381b4222-f694-41f0-9685-ff5bb260df2e'
+    $fakeHighPerf  = '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c'
+    $fakePowerSaver = 'a1841308-3541-4fab-bc81-f71556f20b4a'
+    $fakePlanGuid  = [string]$script:NxUltimatePlanGuid
+    $nx09FakeState = @{
+        schemes  = $null
+        active   = $null
+        failSet  = @()
+        calls    = (New-Object System.Collections.Generic.List[object])
+        nextGuid = '11111111-2222-3333-4444-555555555555'
+    }
+    $nx09FakeReset = {
+        $s = New-Object System.Collections.Specialized.OrderedDictionary
+        $s[$fakeBalanced] = 'Balanced'
+        $s[$fakeHighPerf] = 'High performance'
+        $s[$fakePowerSaver] = 'Power saver'
+        $nx09FakeState.schemes = $s
+        $nx09FakeState.active = $fakeBalanced
+        $nx09FakeState.failSet = @()
+        $nx09FakeState.calls = New-Object System.Collections.Generic.List[object]
+    }
+    $nx09FakePowerCfg = {
+        param([string[]]$PowerCfgArgs, [switch]$RequireSuccess)
+        $verb = if (@($PowerCfgArgs).Count -gt 0) { [string]$PowerCfgArgs[0] } else { '' }
+        $null = $nx09FakeState.calls.Add([pscustomobject]@{ verb = $verb.ToLower(); args = ($PowerCfgArgs -join ' ') })
+        $code = 0; $out = ''
+        switch ($verb.ToLower()) {
+            '/list' {
+                $sb = New-Object System.Text.StringBuilder
+                [void]$sb.AppendLine('Existing Power Schemes (* Active)')
+                [void]$sb.AppendLine('-----------------------------------')
+                foreach ($g in @($nx09FakeState.schemes.Keys)) {
+                    $star = if ($g -eq $nx09FakeState.active) { ' *' } else { '' }
+                    [void]$sb.AppendLine("Power Scheme GUID: $g  ($($nx09FakeState.schemes[$g]))$star")
+                }
+                $out = $sb.ToString().TrimEnd()
+            }
+            '/getactivescheme' {
+                $g = [string]$nx09FakeState.active
+                $out = "Power Scheme GUID: $g  ($($nx09FakeState.schemes[$g]))"
+            }
+            '/duplicatescheme' {
+                $tpl = [string]$PowerCfgArgs[1]
+                $dest = if (@($PowerCfgArgs).Count -ge 3) { [string]$PowerCfgArgs[2] } else { [string]$nx09FakeState.nextGuid }
+                $name = if ($nx09FakeState.schemes.Contains($tpl)) { [string]$nx09FakeState.schemes[$tpl] } else { 'Ultimate Performance' }
+                $nx09FakeState.schemes[$dest] = $name
+                $out = "Power Scheme GUID: $dest  ($name)"
+            }
+            '/changename' {
+                $g = [string]$PowerCfgArgs[1]; $nm = [string]$PowerCfgArgs[2]
+                if ($nx09FakeState.schemes.Contains($g)) { $nx09FakeState.schemes[$g] = $nm }
+                $out = "Power Scheme GUID: $g  ($nm)"
+            }
+            '/setactive' {
+                $g = [string]$PowerCfgArgs[1]
+                if (@($nx09FakeState.failSet) -contains $g) { $code = 1; $out = "Unable to set active scheme $g" }
+                elseif (-not $nx09FakeState.schemes.Contains($g)) { $code = 1; $out = "Plan $g not found" }
+                else { $nx09FakeState.active = $g; $out = "Power Scheme GUID: $g  ($($nx09FakeState.schemes[$g]))" }
+            }
+            '/delete' {
+                $g = [string]$PowerCfgArgs[1]
+                if ($g -eq [string]$nx09FakeState.active) { $code = 1; $out = 'Unable to delete the active scheme' }
+                else { if ($nx09FakeState.schemes.Contains($g)) { $nx09FakeState.schemes.Remove($g) }; $out = "Deleted $g" }
+            }
+            default { $out = '' }
+        }
+        $res = [pscustomobject]@{ args = ($PowerCfgArgs -join ' '); exitCode = $code; output = $out; ok = ($code -eq 0) }
+        if ($RequireSuccess -and -not $res.ok) { throw "powercfg $($res.args) failed (exit $($res.exitCode)): $out" }
+        return $res
+    }
+
+    $realPowerCfgDef = ${function:Invoke-NxPowerCfg}
+    Set-Item -Path Function:\Invoke-NxPowerCfg -Value $nx09FakePowerCfg
+    try {
+        # (a) Success: the created plan is activated and the active scheme re-read.
+        & $nx09FakeReset
+        $jrnAct = Join-Path $tmp 'nx09-activation'
+        $null = Initialize-NxJournal -Path $jrnAct
+        $rAct = Add-NxUltimatePerformancePlan -JournalRoot $jrnAct -Approved
+        $createdGuid = [string]$rAct.createdGuid
+        Assert-Nx 'NX09-002: success result reports the created GUID' (-not [string]::IsNullOrWhiteSpace($createdGuid)) ("createdGuid='$createdGuid' outcome=$($rAct.outcome) reason=$($rAct.reason)")
+        $setCreated = @($nx09FakeState.calls | Where-Object { $_.verb -eq '/setactive' -and $_.args -match [regex]::Escape($createdGuid) })
+        Assert-Nx 'NX09-002: activation invoked with the created GUID' (-not [string]::IsNullOrWhiteSpace($createdGuid) -and $setCreated.Count -ge 1) ("created=$createdGuid setactive=$(@($nx09FakeState.calls | Where-Object { $_.verb -eq '/setactive' }).Count)")
+        $changeIdx = -1; $setIdx = -1; $listBetween = $false
+        for ($i = 0; $i -lt $nx09FakeState.calls.Count; $i++) {
+            if ($changeIdx -lt 0 -and $nx09FakeState.calls[$i].verb -eq '/changename') { $changeIdx = $i }
+            if ($setIdx -lt 0 -and $nx09FakeState.calls[$i].verb -eq '/setactive' -and $nx09FakeState.calls[$i].args -match [regex]::Escape($createdGuid)) { $setIdx = $i }
+        }
+        for ($i = $changeIdx + 1; $i -ge 0 -and $i -lt $setIdx; $i++) { if ($nx09FakeState.calls[$i].verb -eq '/list') { $listBetween = $true } }
+        Assert-Nx 'NX09-002: activation happens after the created plan is verified' ($changeIdx -ge 0 -and $setIdx -gt $changeIdx -and $listBetween) ("changename=$changeIdx setactive=$setIdx listBetween=$listBetween")
+        Assert-Nx 'NX09-002: success result reports Applied' ($rAct.outcome -eq 'Applied') ("outcome=$($rAct.outcome)")
+        Assert-Nx 'NX09-002: active scheme re-read equals the created plan' ([string]$nx09FakeState.active -eq $createdGuid) ("active=$($nx09FakeState.active)")
+        $reportsPrior = ([string]$rAct.original.priorActiveGuid -eq $fakeBalanced) -or ([string]$rAct.priorActiveGuid -eq $fakeBalanced) -or (($rAct | ConvertTo-Json -Depth 6 -Compress) -match [regex]::Escape($fakeBalanced))
+        Assert-Nx 'NX09-002: result reports the prior active scheme' $reportsPrior
+
+        # (b) Activation failure -> High Performance fallback, never Applied.
+        & $nx09FakeReset
+        $nx09FakeState.failSet = @($fakePlanGuid)
+        $jrnFb = Join-Path $tmp 'nx09-fallback'
+        $null = Initialize-NxJournal -Path $jrnFb
+        $rFb = Add-NxUltimatePerformancePlan -JournalRoot $jrnFb -Approved
+        $fallbackCalls = @($nx09FakeState.calls | Where-Object { $_.verb -eq '/setactive' -and $_.args -match [regex]::Escape($fakeHighPerf) })
+        Assert-Nx 'NX09-002: activation failure falls back to High Performance' ($fallbackCalls.Count -ge 1) ("setactive=$(@($nx09FakeState.calls | Where-Object { $_.verb -eq '/setactive' }).Count)")
+        Assert-Nx 'NX09-002: fallback leaves High Performance active' ([string]$nx09FakeState.active -eq $fakeHighPerf) ("active=$($nx09FakeState.active)")
+        Assert-Nx 'NX09-002: activation failure does not report Applied' ($rFb.outcome -ne 'Applied') ("outcome=$($rFb.outcome)")
+
+        # (c) Rollback while OUR plan is active: restore prior, then delete.
+        & $nx09FakeReset
+        $jrnRbOurs = Join-Path $tmp 'nx09-rb-ours'
+        $null = Initialize-NxJournal -Path $jrnRbOurs
+        $rRbApply = Add-NxUltimatePerformancePlan -JournalRoot $jrnRbOurs -Approved
+        $oursGuid = [string]$rRbApply.createdGuid
+        Assert-Nx 'NX09-002 rollback setup: created GUID reported' (-not [string]::IsNullOrWhiteSpace($oursGuid)) ("createdGuid='$oursGuid' outcome=$($rRbApply.outcome) reason=$($rRbApply.reason)")
+        $nx09FakeState.active = $oursGuid
+        $beforeOurs = $nx09FakeState.calls.Count
+        $rRbOurs = Invoke-Nx09Rollback -JournalRoot $jrnRbOurs -TweakId 'NX09-002'
+        $rbOursCalls = @($nx09FakeState.calls | Select-Object -Skip $beforeOurs)
+        $restorePrior = @($rbOursCalls | Where-Object { $_.verb -eq '/setactive' -and $_.args -match [regex]::Escape($fakeBalanced) })
+        Assert-Nx 'NX09-002 rollback: ours active -> prior active restored' ($restorePrior.Count -ge 1 -and [string]$nx09FakeState.active -eq $fakeBalanced) ("active=$($nx09FakeState.active)")
+        Assert-Nx 'NX09-002 rollback: ours deleted only after switching away' ((-not $nx09FakeState.schemes.Contains($oursGuid)) -and @($rbOursCalls | Where-Object { $_.verb -eq '/delete' -and $_.args -match [regex]::Escape($oursGuid) }).Count -ge 1)
+        Assert-Nx 'NX09-002 rollback: no failed steps' (@($rRbOurs.failed).Count -eq 0) ("failed=" + ((@($rRbOurs.failed) | ForEach-Object { $_.reason }) -join ' | '))
+
+        # (d) Foreign active plan: never switch away from it; delete ours (inactive).
+        & $nx09FakeReset
+        $jrnRbForeign = Join-Path $tmp 'nx09-rb-foreign'
+        $null = Initialize-NxJournal -Path $jrnRbForeign
+        $rRbApply2 = Add-NxUltimatePerformancePlan -JournalRoot $jrnRbForeign -Approved
+        $oursGuid2 = [string]$rRbApply2.createdGuid
+        Assert-Nx 'NX09-002 rollback setup (foreign): created GUID reported' (-not [string]::IsNullOrWhiteSpace($oursGuid2)) ("createdGuid='$oursGuid2' outcome=$($rRbApply2.outcome) reason=$($rRbApply2.reason)")
+        $nx09FakeState.active = $fakeHighPerf
+        $beforeForeign = $nx09FakeState.calls.Count
+        $rRbForeign = Invoke-Nx09Rollback -JournalRoot $jrnRbForeign -TweakId 'NX09-002'
+        $rbForeignCalls = @($nx09FakeState.calls | Select-Object -Skip $beforeForeign)
+        Assert-Nx 'NX09-002 rollback: foreign active scheme is not switched away' ([string]$nx09FakeState.active -eq $fakeHighPerf -and @($rbForeignCalls | Where-Object { $_.verb -eq '/setactive' }).Count -eq 0) ("active=$($nx09FakeState.active) setactive=$(@($rbForeignCalls | Where-Object { $_.verb -eq '/setactive' }).Count)")
+        Assert-Nx 'NX09-002 rollback: inactive ours is deleted' (-not [string]::IsNullOrWhiteSpace($oursGuid2) -and -not $nx09FakeState.schemes.Contains($oursGuid2))
+
+        # (e) Rerun: the NEXTRIX plan already exists but is NOT active -> it must
+        #     be activated/verified and journaled (Applied), with no re-creation.
+        & $nx09FakeReset
+        $nx09FakeState.schemes[$fakePlanGuid] = 'NEXTRIX Ultimate Performance'
+        $nx09FakeState.active = $fakeBalanced
+        $jrnRerun = Join-Path $tmp 'nx09-rerun-inactive'
+        $null = Initialize-NxJournal -Path $jrnRerun
+        $rRerun = Add-NxUltimatePerformancePlan -JournalRoot $jrnRerun -Approved
+        $rerunSet = @($nx09FakeState.calls | Where-Object { $_.verb -eq '/setactive' -and $_.args -match [regex]::Escape($fakePlanGuid) })
+        $rerunDup = @($nx09FakeState.calls | Where-Object { $_.verb -eq '/duplicatescheme' })
+        Assert-Nx 'NX09-002 rerun (inactive): existing plan activated' ($rerunSet.Count -ge 1 -and [string]$nx09FakeState.active -eq $fakePlanGuid) ("active=$($nx09FakeState.active) setactive=$($rerunSet.Count)")
+        Assert-Nx 'NX09-002 rerun (inactive): result Applied' ($rRerun.outcome -eq 'Applied') ("outcome=$($rRerun.outcome) reason=$($rRerun.reason)")
+        Assert-Nx 'NX09-002 rerun (inactive): no duplicate plan created' ($rerunDup.Count -eq 0) ("duplicatescheme=$($rerunDup.Count)")
+        $rerunJournal = Read-NxJournal -Path $jrnRerun
+        $priorJournaled = @($rerunJournal.entries | Where-Object { [string]$_.original.priorActiveGuid -eq $fakeBalanced }).Count -ge 1
+        Assert-Nx 'NX09-002 rerun (inactive): prior active journaled' $priorJournaled ("entries=$(@($rerunJournal.entries).Count)")
+
+        # (f) Rerun: the NEXTRIX plan exists and is ALREADY active -> AlreadyAtState,
+        #     no /setactive, no re-creation.
+        & $nx09FakeReset
+        $nx09FakeState.schemes[$fakePlanGuid] = 'NEXTRIX Ultimate Performance'
+        $nx09FakeState.active = $fakePlanGuid
+        $jrnRerunActive = Join-Path $tmp 'nx09-rerun-active'
+        $null = Initialize-NxJournal -Path $jrnRerunActive
+        $rRerunActive = Add-NxUltimatePerformancePlan -JournalRoot $jrnRerunActive -Approved
+        $rerunActiveSet = @($nx09FakeState.calls | Where-Object { $_.verb -eq '/setactive' })
+        $rerunActiveDup = @($nx09FakeState.calls | Where-Object { $_.verb -eq '/duplicatescheme' })
+        Assert-Nx 'NX09-002 rerun (active): AlreadyAtState' ($rRerunActive.outcome -eq 'AlreadyAtState') ("outcome=$($rRerunActive.outcome) reason=$($rRerunActive.reason)")
+        Assert-Nx 'NX09-002 rerun (active): no /setactive' ($rerunActiveSet.Count -eq 0) ("setactive=$($rerunActiveSet.Count)")
+        Assert-Nx 'NX09-002 rerun (active): no duplicate plan created' ($rerunActiveDup.Count -eq 0) ("duplicatescheme=$($rerunActiveDup.Count)")
+
+        # -----------------------------------------------------------------
+        # 15. NX09-002 rollback semantics for the B-II rerun fix:
+        #     - created-this-session plans are deleted only after switching away;
+        #     - pre-existing plans are never deleted;
+        #     - a High Performance fallback is treated as ours (prior restored).
+        # -----------------------------------------------------------------
+        function Get-NxCallIdx([object[]]$Calls, [string]$Verb, [string]$Needle) {
+            for ($i = 0; $i -lt $Calls.Count; $i++) {
+                if ($Calls[$i].verb -eq $Verb -and [string]$Calls[$i].args -match [regex]::Escape($Needle)) { return $i }
+            }
+            return -1
+        }
+
+        # R1. Existing plan + inactive rerun: activate, then rollback -> prior
+        #     active restored, the existing plan is retained, no /delete.
+        & $nx09FakeReset
+        $nx09FakeState.schemes[$fakePlanGuid] = 'NEXTRIX Ultimate Performance'
+        $nx09FakeState.active = $fakeBalanced
+        $jrnR1 = Join-Path $tmp 'nx09-rb-rerun'
+        $null = Initialize-NxJournal -Path $jrnR1
+        $null = Add-NxUltimatePerformancePlan -JournalRoot $jrnR1 -Approved
+        $beforeR1 = $nx09FakeState.calls.Count
+        $rbR1 = Invoke-Nx09Rollback -JournalRoot $jrnR1 -TweakId 'NX09-002'
+        $callsR1 = @($nx09FakeState.calls | Select-Object -Skip $beforeR1)
+        Assert-Nx 'R1 existing+inactive: rollback restores prior active' ([string]$nx09FakeState.active -eq $fakeBalanced) ("active=$($nx09FakeState.active)")
+        Assert-Nx 'R1 existing+inactive: existing plan retained' ($nx09FakeState.schemes.Contains($fakePlanGuid))
+        Assert-Nx 'R1 existing+inactive: no /delete for the existing plan' (@($callsR1 | Where-Object { $_.verb -eq '/delete' -and $_.args -match [regex]::Escape($fakePlanGuid) }).Count -eq 0)
+        Assert-Nx 'R1 existing+inactive: no failed steps' (@($rbR1.failed).Count -eq 0) ("failed=" + ((@($rbR1.failed) | ForEach-Object { $_.reason }) -join ' | '))
+
+        # R2. Created plan + activation success: rollback restores prior, deletes
+        #     the plan only after switching away.
+        & $nx09FakeReset
+        $jrnR2 = Join-Path $tmp 'nx09-rb-created'
+        $null = Initialize-NxJournal -Path $jrnR2
+        $rR2 = Add-NxUltimatePerformancePlan -JournalRoot $jrnR2 -Approved
+        $createdR2 = [string]$rR2.createdGuid
+        $nx09FakeState.active = $createdR2
+        $beforeR2 = $nx09FakeState.calls.Count
+        $rbR2 = Invoke-Nx09Rollback -JournalRoot $jrnR2 -TweakId 'NX09-002'
+        $callsR2 = @($nx09FakeState.calls | Select-Object -Skip $beforeR2)
+        $setR2 = Get-NxCallIdx $callsR2 '/setactive' $fakeBalanced
+        $delR2 = Get-NxCallIdx $callsR2 '/delete' $createdR2
+        Assert-Nx 'R2 created+success: prior active restored' ([string]$nx09FakeState.active -eq $fakeBalanced) ("active=$($nx09FakeState.active)")
+        Assert-Nx 'R2 created+success: plan deleted' (-not [string]::IsNullOrWhiteSpace($createdR2) -and -not $nx09FakeState.schemes.Contains($createdR2))
+        Assert-Nx 'R2 created+success: delete only after switch-away' ($setR2 -ge 0 -and $delR2 -gt $setR2) ("set=$setR2 del=$delR2")
+        Assert-Nx 'R2 created+success: no failed steps' (@($rbR2.failed).Count -eq 0) ("failed=" + ((@($rbR2.failed) | ForEach-Object { $_.reason }) -join ' | '))
+
+        # R3. Created plan + High Performance fallback: rollback restores the
+        #     journaled prior active (not High Performance), then deletes.
+        & $nx09FakeReset
+        $nx09FakeState.failSet = @($fakePlanGuid)
+        $jrnR3 = Join-Path $tmp 'nx09-rb-created-fb'
+        $null = Initialize-NxJournal -Path $jrnR3
+        $rR3 = Add-NxUltimatePerformancePlan -JournalRoot $jrnR3 -Approved
+        $createdR3 = [string]$rR3.createdGuid
+        $activeApplyR3 = [string]$nx09FakeState.active
+        $beforeR3 = $nx09FakeState.calls.Count
+        $rbR3 = Invoke-Nx09Rollback -JournalRoot $jrnR3 -TweakId 'NX09-002'
+        Assert-Nx 'R3 created+fallback: apply left High Performance active' ($activeApplyR3 -eq $fakeHighPerf) ("active=$activeApplyR3 outcome=$($rR3.outcome)")
+        Assert-Nx 'R3 created+fallback: rollback restores prior active (not High Performance)' ([string]$nx09FakeState.active -eq $fakeBalanced) ("active=$($nx09FakeState.active)")
+        Assert-Nx 'R3 created+fallback: plan deleted' (-not [string]::IsNullOrWhiteSpace($createdR3) -and -not $nx09FakeState.schemes.Contains($createdR3))
+        Assert-Nx 'R3 created+fallback: no failed steps' (@($rbR3.failed).Count -eq 0) ("failed=" + ((@($rbR3.failed) | ForEach-Object { $_.reason }) -join ' | '))
+
+        # R4. Existing plan + High Performance fallback: rollback restores prior,
+        #     and the existing plan is retained (never deleted).
+        & $nx09FakeReset
+        $nx09FakeState.schemes[$fakePlanGuid] = 'NEXTRIX Ultimate Performance'
+        $nx09FakeState.active = $fakeBalanced
+        $nx09FakeState.failSet = @($fakePlanGuid)
+        $jrnR4 = Join-Path $tmp 'nx09-rb-rerun-fb'
+        $null = Initialize-NxJournal -Path $jrnR4
+        $null = Add-NxUltimatePerformancePlan -JournalRoot $jrnR4 -Approved
+        $activeApplyR4 = [string]$nx09FakeState.active
+        $beforeR4 = $nx09FakeState.calls.Count
+        $rbR4 = Invoke-Nx09Rollback -JournalRoot $jrnR4 -TweakId 'NX09-002'
+        $callsR4 = @($nx09FakeState.calls | Select-Object -Skip $beforeR4)
+        Assert-Nx 'R4 existing+fallback: apply left High Performance active' ($activeApplyR4 -eq $fakeHighPerf) ("active=$activeApplyR4")
+        Assert-Nx 'R4 existing+fallback: rollback restores prior active' ([string]$nx09FakeState.active -eq $fakeBalanced) ("active=$($nx09FakeState.active)")
+        Assert-Nx 'R4 existing+fallback: existing plan retained' ($nx09FakeState.schemes.Contains($fakePlanGuid))
+        Assert-Nx 'R4 existing+fallback: no /delete for the existing plan' (@($callsR4 | Where-Object { $_.verb -eq '/delete' -and $_.args -match [regex]::Escape($fakePlanGuid) }).Count -eq 0)
+        Assert-Nx 'R4 existing+fallback: no failed steps' (@($rbR4.failed).Count -eq 0) ("failed=" + ((@($rbR4.failed) | ForEach-Object { $_.reason }) -join ' | '))
+
+        # R5. Prior active deleted before rollback: divergence reported and the
+        #     created plan is handled safely (deleted only after a switch-away).
+        & $nx09FakeReset
+        $jrnR5 = Join-Path $tmp 'nx09-rb-prior-gone'
+        $null = Initialize-NxJournal -Path $jrnR5
+        $rR5 = Add-NxUltimatePerformancePlan -JournalRoot $jrnR5 -Approved
+        $createdR5 = [string]$rR5.createdGuid
+        $nx09FakeState.schemes.Remove($fakeBalanced)
+        $beforeR5 = $nx09FakeState.calls.Count
+        $rbR5 = Invoke-Nx09Rollback -JournalRoot $jrnR5 -TweakId 'NX09-002'
+        $callsR5 = @($nx09FakeState.calls | Select-Object -Skip $beforeR5)
+        $setR5 = Get-NxCallIdx $callsR5 '/setactive' ''
+        $delR5 = Get-NxCallIdx $callsR5 '/delete' $createdR5
+        $r5Safe = $true
+        if (-not [string]::IsNullOrWhiteSpace($createdR5) -and -not $nx09FakeState.schemes.Contains($createdR5)) {
+            $r5Safe = ($setR5 -ge 0 -and $delR5 -gt $setR5)
+        }
+        Assert-Nx 'R5 prior deleted: divergence reported' (@($rbR5.diverged).Count -ge 1) ("diverged=$(@($rbR5.diverged).Count)")
+        Assert-Nx 'R5 prior deleted: not left on the created plan' ([string]$nx09FakeState.active -ne $createdR5) ("active=$($nx09FakeState.active)")
+        Assert-Nx 'R5 prior deleted: plan handling safe (retain, or switch-then-delete)' $r5Safe ("deleted=$(-not $nx09FakeState.schemes.Contains($createdR5)) set=$setR5 del=$delR5")
+        Assert-Nx 'R5 prior deleted: no failed steps' (@($rbR5.failed).Count -eq 0) ("failed=" + ((@($rbR5.failed) | ForEach-Object { $_.reason }) -join ' | '))
+
+        # R6. Created plan + forced High Performance fallback, then the journaled
+        #     prior-active scheme is removed before rollback. The verified fallback
+        #     is already active, so rollback must not guess the deleted prior: it
+        #     keeps High Performance active, reports divergence, and completes
+        #     cleanly (the still-active plan is retained, never switched away from).
+        & $nx09FakeReset
+        $nx09FakeState.failSet = @($fakePlanGuid)
+        $jrnR6 = Join-Path $tmp 'nx09-rb-fallback-prior-gone'
+        $null = Initialize-NxJournal -Path $jrnR6
+        $rR6 = Add-NxUltimatePerformancePlan -JournalRoot $jrnR6 -Approved
+        $createdR6 = [string]$rR6.createdGuid
+        $nx09FakeState.schemes.Remove($fakeBalanced)
+        $beforeR6 = $nx09FakeState.calls.Count
+        $rbR6 = $null
+        $r6Threw = $false
+        try { $rbR6 = Invoke-Nx09Rollback -JournalRoot $jrnR6 -TweakId 'NX09-002' } catch { $r6Threw = $true }
+        $callsR6 = @($nx09FakeState.calls | Select-Object -Skip $beforeR6)
+        $r6SetDeletedPrior = @($callsR6 | Where-Object { $_.verb -eq '/setactive' -and $_.args -match [regex]::Escape($fakeBalanced) })
+        Assert-Nx 'R6 fallback+prior gone: divergence reported' ($null -ne $rbR6 -and @($rbR6.diverged).Count -ge 1) ("diverged=$(if ($null -ne $rbR6) { @($rbR6.diverged).Count } else { 'n/a' })")
+        Assert-Nx 'R6 fallback+prior gone: active stays High Performance' ([string]$nx09FakeState.active -eq $fakeHighPerf) ("active=$($nx09FakeState.active)")
+        Assert-Nx 'R6 fallback+prior gone: High Performance plan retained' ($nx09FakeState.schemes.Contains($fakeHighPerf))
+        Assert-Nx 'R6 fallback+prior gone: never switches to the deleted prior' ($r6SetDeletedPrior.Count -eq 0) ("setactive-deleted=$($r6SetDeletedPrior.Count)")
+        Assert-Nx 'R6 fallback+prior gone: no failed steps' ($null -ne $rbR6 -and @($rbR6.failed).Count -eq 0) ("failed=" + $(if ($null -ne $rbR6) { (@($rbR6.failed) | ForEach-Object { $_.reason }) -join ' | ' } else { 'n/a' }))
+        Assert-Nx 'R6 fallback+prior gone: no crash' (-not $r6Threw -and $null -ne $rbR6 -and $rbR6.aborted -eq $false)
+
+        # R7. Cross-session isolation: an OLD Success-Fallback from a prior
+        #     session must NOT mark High Performance as ours for a later attach
+        #     entry. The user manually selected High Performance, so rollback must
+        #     leave the active scheme alone and keep the pre-existing plan.
+        & $nx09FakeReset
+        $jrnR7 = Join-Path $tmp 'nx09-rb-cross-session'
+        $null = Initialize-NxJournal -Path $jrnR7
+        $oldFbOrig = [pscustomobject]@{ targetType = 'powerPlanActivation'; phase = 'create'; schemeGuid = $fakePlanGuid; priorActiveGuid = $fakeBalanced }
+        $oldFbMod  = [pscustomobject]@{ targetType = 'powerPlanActivation'; planGuid = $fakeHighPerf; activeGuid = $fakeHighPerf; activation = 'HighPerformanceFallback'; fallbackGuid = $fakeHighPerf }
+        Add-NxJournalEntry -Path $jrnR7 -TweakId 'NX09-002' -TweakVersion '1' -Operation 'apply' -Approval 'Selection' -Original $oldFbOrig -Modified $oldFbMod -Result 'Success-Fallback' -Verification 'Verified' | Out-Null
+        $attachOrig = [pscustomobject]@{ targetType = 'powerPlanLifecycle'; phase = 'attach'; priorActiveGuid = $fakeBalanced; destinationGuid = $fakePlanGuid }
+        $attachMod  = [pscustomobject]@{ targetType = 'powerPlanLifecycle'; phase = 'attach'; schemeGuid = $fakePlanGuid; schemeName = 'NEXTRIX Ultimate Performance'; deleteOnRollback = $false; alreadyProvisioned = $true }
+        Add-NxJournalEntry -Path $jrnR7 -TweakId 'NX09-002' -TweakVersion '1' -Operation 'verify' -Approval 'Selection' -Original $attachOrig -Modified $attachMod -Result 'Success' -Verification 'Verified' | Out-Null
+        $nx09FakeState.schemes[$fakePlanGuid] = 'NEXTRIX Ultimate Performance'
+        $nx09FakeState.active = $fakeHighPerf
+        $beforeR7 = $nx09FakeState.calls.Count
+        $rbR7 = Invoke-Nx09Rollback -JournalRoot $jrnR7 -TweakId 'NX09-002'
+        $callsR7 = @($nx09FakeState.calls | Select-Object -Skip $beforeR7)
+        Assert-Nx 'R7 cross-session: manual High Performance not switched away' ([string]$nx09FakeState.active -eq $fakeHighPerf -and @($callsR7 | Where-Object { $_.verb -eq '/setactive' }).Count -eq 0) ("active=$($nx09FakeState.active) setactive=$(@($callsR7 | Where-Object { $_.verb -eq '/setactive' }).Count)")
+        Assert-Nx 'R7 cross-session: pre-existing plan not deleted' ($nx09FakeState.schemes.Contains($fakePlanGuid) -and @($callsR7 | Where-Object { $_.verb -eq '/delete' }).Count -eq 0) ("deletes=$(@($callsR7 | Where-Object { $_.verb -eq '/delete' }).Count)")
+        Assert-Nx 'R7 cross-session: no failed steps' (@($rbR7.failed).Count -eq 0) ("failed=" + ((@($rbR7.failed) | ForEach-Object { $_.reason }) -join ' | '))
+
+        # R8. The lifecycle entry's OWN fallbackGuid is used: this entry recorded
+        #     a verified High Performance fallback, so High Performance is ours
+        #     for THIS entry and rollback restores the journaled prior active.
+        & $nx09FakeReset
+        $jrnR8 = Join-Path $tmp 'nx09-rb-own-fallback'
+        $null = Initialize-NxJournal -Path $jrnR8
+        $ownOrig = [pscustomobject]@{ targetType = 'powerPlanLifecycle'; phase = 'attach'; priorActiveGuid = $fakeBalanced; destinationGuid = $fakePlanGuid; fallbackGuid = $fakeHighPerf }
+        $ownMod  = [pscustomobject]@{ targetType = 'powerPlanLifecycle'; phase = 'attach'; schemeGuid = $fakePlanGuid; schemeName = 'NEXTRIX Ultimate Performance'; deleteOnRollback = $false; alreadyProvisioned = $true; fallbackGuid = $fakeHighPerf }
+        Add-NxJournalEntry -Path $jrnR8 -TweakId 'NX09-002' -TweakVersion '1' -Operation 'verify' -Approval 'Selection' -Original $ownOrig -Modified $ownMod -Result 'Success' -Verification 'Verified' | Out-Null
+        $nx09FakeState.schemes[$fakePlanGuid] = 'NEXTRIX Ultimate Performance'
+        $nx09FakeState.active = $fakeHighPerf
+        $beforeR8 = $nx09FakeState.calls.Count
+        $rbR8 = Invoke-Nx09Rollback -JournalRoot $jrnR8 -TweakId 'NX09-002'
+        $callsR8 = @($nx09FakeState.calls | Select-Object -Skip $beforeR8)
+        Assert-Nx 'R8 own fallback: prior active restored (High Performance is ours)' ([string]$nx09FakeState.active -eq $fakeBalanced) ("active=$($nx09FakeState.active)")
+        Assert-Nx 'R8 own fallback: switch-away was invoked' (@($callsR8 | Where-Object { $_.verb -eq '/setactive' -and $_.args -match [regex]::Escape($fakeBalanced) }).Count -ge 1) ("setactive=$(@($callsR8 | Where-Object { $_.verb -eq '/setactive' }).Count)")
+        Assert-Nx 'R8 own fallback: pre-existing plan retained' ($nx09FakeState.schemes.Contains($fakePlanGuid) -and @($callsR8 | Where-Object { $_.verb -eq '/delete' }).Count -eq 0) ("deletes=$(@($callsR8 | Where-Object { $_.verb -eq '/delete' }).Count)")
+        Assert-Nx 'R8 own fallback: no failed steps' (@($rbR8.failed).Count -eq 0) ("failed=" + ((@($rbR8.failed) | ForEach-Object { $_.reason }) -join ' | '))
+    } finally {
+        Set-Item -Path Function:\Invoke-NxPowerCfg -Value $realPowerCfgDef
+    }
 }
 finally {
     if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }

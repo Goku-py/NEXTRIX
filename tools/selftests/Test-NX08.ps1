@@ -258,16 +258,16 @@ try {
 
     $null = Get-NxMousePollingRateReport -JournalRoot $tmpJournal
     $j1 = Read-NxJournal -Path $tmpJournal
-    $e1 = $j1.entries.ToArray()
+    $e1 = @($j1.entries)
     Assert-Nx 'read-only report journals exactly one ReportOnly skip' ($j1.integrityErrors.Count -eq 0 -and $e1.Count -eq 1 -and $e1[0].operation -eq 'skip' -and $e1[0].result -eq 'ReportOnly' -and $e1[0].tweakId -eq 'NX08-003')
 
     $null = Set-NxKeyboardRepeat -JournalRoot $tmpJournal -KeyboardDelay 0 -KeyboardSpeed 10 -WhatIf
     $j2 = Read-NxJournal -Path $tmpJournal
-    Assert-Nx 'WhatIf adds no journal entry even when a journal exists' ($j2.entries.ToArray().Count -eq 1)
+    Assert-Nx 'WhatIf adds no journal entry even when a journal exists' ($j2.entries.Count -eq 1)
 
     $null = Get-NxUsbHidReport -JournalRoot $tmpJournal
     $j3 = Read-NxJournal -Path $tmpJournal
-    Assert-Nx 'second report note is additive and the chain stays intact' ($j3.entries.ToArray().Count -eq 2 -and $j3.integrityErrors.Count -eq 0 -and $j3.entries.ToArray()[1].tweakId -eq 'NX08-007')
+    Assert-Nx 'second report note is additive and the chain stays intact' ($j3.entries.Count -eq 2 -and $j3.integrityErrors.Count -eq 0 -and @($j3.entries)[1].tweakId -eq 'NX08-007')
 
     $outDir = Join-Path ([IO.Path]::GetTempPath()) ('nx08-report-' + [guid]::NewGuid().ToString('N'))
     try {
